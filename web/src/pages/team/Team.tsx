@@ -12,6 +12,7 @@ import { DownloadList } from '../../ui/Table';
 import { count, few, fullName, kindAndOwner, number, since, when } from '../../ui/words';
 import { Fact, Legend } from '../city/City';
 import city from '../city/City.module.css';
+import { useOnlyName } from '../shared/Clusters';
 import { Panel } from '../shared/Finder';
 import { Quiet } from '../shared/Quiet';
 import { isReachable, Reach } from '../shared/Reach';
@@ -159,7 +160,7 @@ const LeftOut = ({ view }: { view: View }) => {
 };
 
 /** What "Copy who to call" copies. */
-export const whoToCall = (impact: Impact, runbook?: string | null): string => {
+export const whoToCall = (impact: Impact, runbook?: string | null, only?: string): string => {
   const lines = impact.teams.map((one) => {
     const names = few(
       one.groups.map((group) => group.name),
@@ -171,7 +172,7 @@ export const whoToCall = (impact: Impact, runbook?: string | null): string => {
       : `No owner: ${names}`;
   });
   return [
-    `${fullName(impact.asset)} is down. ${count(impact.assetCount, 'asset')} affected.`,
+    `${fullName(impact.asset)} is down. ${count(impact.assetCount, 'asset')} affected${only ? ` in ${only}` : ''}.`,
     ...lines,
     ...(runbook ? [`Runbook: ${runbook}`] : []),
   ].join('\n');
@@ -200,6 +201,7 @@ const Selected = ({ view, impact, team }: { view: View; impact: Impact; team: st
   const remove = useRemoveMissing();
   const navigate = useNavigate();
   const known = useQuery(queries.asset(asset.id)).data;
+  const only = useOnlyName();
   useEffect(() => {
     const { id, name, type } = asset;
     remember({ id, name, type, sub: kindAndOwner(asset), team });
@@ -265,7 +267,7 @@ const Selected = ({ view, impact, team }: { view: View; impact: Impact; team: st
             See more of it in {impact.betterView.name}
           </Link>
         )}
-        {impact.assetCount > 0 && <CopyButton text={whoToCall(impact, runbook)} label="Copy who to call" />}
+        {impact.assetCount > 0 && <CopyButton text={whoToCall(impact, runbook, only)} label="Copy who to call" />}
       </div>
       {impact.teams.length > 0 && (
         <ul className={styles.teams}>

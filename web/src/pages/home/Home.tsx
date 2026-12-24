@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { getRouteApi, Link, useNavigate } from '@tanstack/react-router';
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { Schemas } from '../../api/client';
 import { queries } from '../../api/queries';
 import { AFFECTED, DISTRICT, DISTRICT_NOBODY, FAILED, NORMAL } from '../../city/palette';
@@ -70,8 +70,12 @@ const podium = (all: readonly Attention[]): SceneInput => ({
   })),
 });
 
+/** The buildings rise once in a visit. After that, nobody has to wait for them again. */
+let risen = false;
+
 export const Home = () => {
   useTitle('');
+  const [rises] = useState(!risen);
   const { q = '' } = route.useSearch();
   const navigate = useNavigate();
   const home = useQuery(queries.home());
@@ -82,6 +86,10 @@ export const Home = () => {
   const { options, pick, heading, ready } = useFinder(text);
   const searching = text.trim() !== '';
   const attention = home.data?.attention;
+  const isThere = attention !== undefined;
+  useEffect(() => {
+    if (isThere) risen = true;
+  }, [isThere]);
   const scene = useMemo(() => podium(attention ?? []), [attention]);
   const labels = useMemo(
     () =>
@@ -142,6 +150,7 @@ export const Home = () => {
                   labels={labels}
                   title="Assets that need attention"
                   most={1.2}
+                  rise={rises}
                   onPick={(id) => {
                     const one = attention.find((item) => item.group.id === id);
                     if (one)

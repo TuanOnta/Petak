@@ -2,6 +2,7 @@
 
 import { keepPreviousData, MutationCache, QueryCache, QueryClient, queryOptions } from '@tanstack/react-query';
 import { answer, api, Problem, type Schemas } from './client';
+import { readOnly, writeOnly } from './only';
 import { forget } from './visited';
 
 const MINUTE = 60_000;
@@ -20,8 +21,15 @@ export const client: QueryClient = new QueryClient({
   defaultOptions: {
     queries: {
       staleTime: 10_000,
-      // What is wrong with a request does not change when it is sent again. A bad connection does.
-      retry: (count, error) => count < 2 && !(error instanceof Problem && error.status >= 400 && error.status < 500),
+      retry: (count, error) => {
+        // A link leads out of the only cluster that is shown. Whoever follows it wants to see where it goes.
+        if (error instanceof Problem && error.code === 'other_cluster' && readOnly()) {
+          void showOnly('');
+          return true;
+        }
+        // What is wrong with a request does not change when it is sent again. A bad connection does.
+        return count < 2 && !(error instanceof Problem && error.status >= 400 && error.status < 500);
+      },
     },
   },
 });
@@ -37,6 +45,16 @@ export const changePerson = (session: Schemas['SessionInfo']): void => {
 };
 
 export const NOBODY_HERE: Schemas['SessionInfo'] = { user: null, hasAccounts: true, hasSources: null };
+
+/** Shows only this cluster, or all of them when the text is empty. */
+export const showOnly = async (cluster: string): Promise<void> => {
+  writeOnly(cluster);
+  const isMap = ({ queryKey }: { queryKey: readonly unknown[] }) =>
+    !['session', 'sources'].includes(String(queryKey[0]));
+  // What is known of other pages belongs to the choice before this one.
+  client.removeQueries({ type: 'inactive', predicate: isMap });
+  await client.invalidateQueries({ predicate: isMap });
+};
 
 /** Something on the map has changed, so everything that shows it is asked for again. */
 export const refreshMap = (): Promise<void> =>

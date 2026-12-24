@@ -5,13 +5,13 @@ import { and, count, few, fullName } from '../../ui/words';
 
 type Together = Schemas['Together'];
 
-export const messageFor = (plan: Together): string => {
+export const messageFor = (plan: Together, only?: string): string => {
   const names = plan.assets.map(fullName);
   const away = names.length === 1 ? 'it is' : 'they are';
   const start = `We plan to take down ${and(names)}.`;
   if (plan.groupCount === 0) return `${start}\nNothing else is affected while ${away} away.`;
   const teams = plan.teams.filter((one) => one.team).length;
-  const where = teams > 0 ? ` in ${count(teams, 'team')}` : '';
+  const where = (teams > 0 ? ` in ${count(teams, 'team')}` : '') + (only ? `, counting only ${only},` : '');
   const lines = plan.teams.map((one) => {
     const list = few(
       one.groups.map((group) => group.name),
