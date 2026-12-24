@@ -1,10 +1,10 @@
 //! Reads a CSV file. Every row is checked before anything is saved.
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use petak_core::{
     ids::AssetId,
-    snapshot::{End, Evidence, Snapshot, SnapshotAsset, SnapshotEdge},
+    snapshot::{ADDRESSES, End, Evidence, Snapshot, SnapshotAsset, SnapshotEdge, addresses},
     types::{AssetType, EdgeKind, Technology},
 };
 
@@ -23,10 +23,11 @@ pub enum Column {
     RunsOn,
     Namespace,
     Technology,
+    Address,
 }
 
 impl Column {
-    pub const ALL: [Column; 8] = [
+    pub const ALL: [Column; 9] = [
         Column::Name,
         Column::Type,
         Column::Id,
@@ -35,6 +36,7 @@ impl Column {
         Column::RunsOn,
         Column::Namespace,
         Column::Technology,
+        Column::Address,
     ];
 
     pub const fn id(self) -> &'static str {
@@ -47,6 +49,7 @@ impl Column {
             Column::RunsOn => "runs_on",
             Column::Namespace => "namespace",
             Column::Technology => "technology",
+            Column::Address => "address",
         }
     }
 
@@ -65,6 +68,9 @@ impl Column {
             Column::RunsOn => &["runs on", "host", "hosted on", "hypervisor", "node", "parent host"],
             Column::Namespace => &["project", "environment"],
             Column::Technology => &["software", "product", "engine", "tech"],
+            Column::Address => {
+                &["addresses", "ip address", "ip addresses", "ip", "ips", "fqdn", "url", "domain", "dns name"]
+            }
         }
     }
 }
@@ -250,6 +256,10 @@ fn row(
         name: name.to_owned(),
         namespace: cell(Column::Namespace).map(str::to_owned),
         team: cell(Column::Team).map(str::to_owned),
+        details: cell(Column::Address)
+            .and_then(|text| addresses(text.split([';', ',', ' ']).map(host_of)))
+            .map(|addresses| BTreeMap::from([(ADDRESSES.to_owned(), addresses)]))
+            .unwrap_or_default(),
         ..SnapshotAsset::default()
     };
     if let Some(problem) = asset.refusal() {
@@ -259,6 +269,18 @@ fn row(
         .map(|names| names.split(';').map(str::trim).filter(|name| !name.is_empty()).map(str::to_owned).collect())
         .unwrap_or_default();
     Ok(Row { number, asset, called_by, runs_on: cell(Column::RunsOn).map(str::to_owned) })
+}
+
+/// `https://shop.example:8443/cart` is reached at `shop.example`.
+fn host_of(text: &str) -> &str {
+    let rest = text.split_once("://").map_or(text, |(_, rest)| rest);
+    let host = rest.split(['/', '?', '#']).next().unwrap_or_default();
+    let host = host.rsplit('@').next().unwrap_or_default();
+    // An IPv6 address has more than one colon, and none of them starts a port.
+    match host.split_once(':') {
+        Some((name, port)) if !port.contains(':') => name,
+        Some(_) | None => host,
+    }
 }
 
 fn technology(text: &str) -> Option<String> {
@@ -279,7 +301,16 @@ enum Lead {
     Several,
 }
 
-/// Assets by ID and by name. A name that two assets share leads nowhere.
+/// What another source has under an ID or a name.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Found {
+    One(AssetId),
+    /// Several can be meant. The text says how to write the right one.
+    Several(String),
+    Nothing,
+}
+
+/// The rows of a file by ID and by name. A name that two rows share leads nowhere.
 #[derive(Default)]
 struct Names {
     ids: HashMap<String, End>,
@@ -287,16 +318,17 @@ struct Names {
 }
 
 impl Names {
-    fn add(&mut self, id: &str, name: &str, end: &End) {
+    fn add(&mut self, id: &str, name: &str) {
+        let end = End::Here(id.to_owned());
         self.ids.entry(id.to_owned()).or_insert_with(|| end.clone());
         self.names
             .entry(name.to_owned())
             .and_modify(|known| {
-                if known.as_ref() != Some(end) {
+                if known.as_ref() != Some(&end) {
                     *known = None;
                 }
             })
-            .or_insert_with(|| Some(end.clone()));
+            .or_insert_with(|| Some(end));
     }
 
     fn find(&self, text: &str) -> Lead {
@@ -332,17 +364,13 @@ impl Sheet {
     fn here(&self, rows: &[Row]) -> Names {
         let mut here = Names::default();
         for row in rows {
-            here.add(&row.asset.external_id, &row.asset.name, &End::Here(row.asset.external_id.clone()));
+            here.add(&row.asset.external_id, &row.asset.name);
         }
         here
     }
 
-    /// Resolves the references. `others` holds the ID, name, and asset of what the other sources have.
-    pub fn check(self, others: &[(String, String, AssetId)]) -> Checked {
-        let mut elsewhere = Names::default();
-        for (id, name, asset) in others {
-            elsewhere.add(id, name, &End::Other(*asset));
-        }
+    /// Resolves the references. `elsewhere` looks for what this file does not have in the other sources.
+    pub fn check(self, elsewhere: &dyn Fn(&str) -> Found) -> Checked {
         let every_row = self.here(&self.good);
         let mut problems = self.problems.clone();
         let mut good = self.good.clone();
@@ -352,13 +380,13 @@ impl Sheet {
             let find = |text: &str| match here.find(text) {
                 Lead::To(end) => Ok(end),
                 Lead::Several => Err(format!("Several assets are called {}. Use an ID instead", short(text))),
-                Lead::Nothing => match (every_row.find(text), elsewhere.find(text)) {
-                    (Lead::To(_) | Lead::Several, _) => Err(format!("The row of {} has a problem too", short(text))),
-                    (Lead::Nothing, Lead::To(end)) => Ok(end),
-                    (Lead::Nothing, Lead::Several) => {
-                        Err(format!("Several assets are called {}. Use an ID instead", short(text)))
-                    }
-                    (Lead::Nothing, Lead::Nothing) => Err(format!("There is no asset called {}", short(text))),
+                Lead::Nothing if !matches!(every_row.find(text), Lead::Nothing) => {
+                    Err(format!("The row of {} has a problem too", short(text)))
+                }
+                Lead::Nothing => match elsewhere(text) {
+                    Found::One(asset) => Ok(End::Other(asset)),
+                    Found::Several(how) => Err(how),
+                    Found::Nothing => Err(format!("There is no asset called {}", short(text))),
                 },
             };
             let mut edges = Vec::new();
@@ -394,6 +422,7 @@ impl Sheet {
                     complete: problems.is_empty(),
                     assets: good.into_iter().map(|row| row.asset).collect(),
                     edges,
+                    clues: Vec::new(),
                     problems: problems
                         .iter()
                         .map(|problem| format!("Row {}: {}", problem.row, problem.message))
@@ -420,19 +449,38 @@ mod tests {
         read(text.as_bytes(), None, &teams()).unwrap()
     }
 
+    /// There is no other source.
+    fn nowhere(_: &str) -> Found {
+        Found::Nothing
+    }
+
     fn problems(checked: &Checked) -> Vec<(u64, &str)> {
         checked.problems.iter().map(|problem| (problem.row, problem.message.as_str())).collect()
     }
 
     #[test]
     fn guesses_columns_from_their_names() {
-        let sheet = sheet("Hostname,IP,Unit,Upstream,kind\nsrv-1,192.0.2.14,Merchant,,server\n");
+        let sheet = sheet("Hostname,Rack,IP,Unit,Upstream,kind\nsrv-1,B7,192.0.2.14,Merchant,,server\n");
         let holds: Vec<Option<Column>> = sheet.columns.iter().map(|column| column.holds).collect();
-        assert_eq!(holds, [Some(Column::Name), None, Some(Column::Team), Some(Column::CalledBy), Some(Column::Type)]);
+        let (name, team, callers) = (Some(Column::Name), Some(Column::Team), Some(Column::CalledBy));
+        assert_eq!(holds, [name, None, Some(Column::Address), team, callers, Some(Column::Type)]);
         assert_eq!(sheet.columns[0].examples, ["srv-1"]);
         assert_eq!(sheet.missing_column(), None);
         // An exact name wins over a guess.
         assert_eq!(guess(&["host".to_owned(), "name".to_owned()]), [Some(Column::RunsOn), Some(Column::Name)]);
+    }
+
+    #[test]
+    fn addresses_come_without_anything_around_them() {
+        let text = "name,type,address\n\
+            a,server,192.0.2.14; A.example.\n\
+            b,server,\"https://user:secret@shop.example:8443/cart?id=1, 2001:db8::17\"\n\
+            c,server,rack 7\n";
+        let checked = sheet(text).check(&nowhere);
+        assert!(checked.problems.is_empty());
+        let addresses: Vec<Option<&str>> =
+            checked.snapshot.assets.iter().map(|asset| asset.details.get(ADDRESSES).map(String::as_str)).collect();
+        assert_eq!(addresses, [Some("192.0.2.14, a.example"), Some("shop.example, 2001:db8::17"), None]);
     }
 
     #[test]
@@ -442,7 +490,7 @@ mod tests {
         let chosen = vec![Some(Column::Type), Some(Column::Name)];
         let sheet = read(file, Some(chosen), &teams()).unwrap();
         assert_eq!(sheet.missing_column(), None);
-        assert_eq!(sheet.check(&[]).snapshot.assets[0].external_id, "server/srv-1");
+        assert_eq!(sheet.check(&nowhere).snapshot.assets[0].external_id, "server/srv-1");
         assert_eq!(read(file, Some(vec![None]), &teams()).unwrap_err(), FileError::WrongColumns);
         let twice = vec![Some(Column::Name), Some(Column::Name)];
         assert_eq!(read(file, Some(twice), &teams()).unwrap_err(), FileError::SameTwice(Column::Name));
@@ -454,7 +502,7 @@ mod tests {
                     app,Service,a-1,Payment,,,,shop\n\
                     db,database,a-2,,app,big-host,PostgreSQL,\n\
                     big-host,Server,,,,,,\n";
-        let checked = sheet(file).check(&[]);
+        let checked = sheet(file).check(&nowhere);
         assert_eq!(checked.problems, []);
         assert!(checked.snapshot.complete);
         let ids: Vec<&str> = checked.snapshot.assets.iter().map(|asset| asset.external_id.as_str()).collect();
@@ -473,7 +521,7 @@ mod tests {
     #[test]
     fn a_bad_row_is_left_out_and_makes_the_snapshot_partial() {
         let file = "name,type,team\na,server,Payment\n,server,\nb,,\nc,server,Unknown team\na,server,\n";
-        let checked = sheet(file).check(&[]);
+        let checked = sheet(file).check(&nowhere);
         assert!(!checked.snapshot.complete);
         assert_eq!(checked.snapshot.assets.len(), 1);
         assert_eq!(
@@ -494,8 +542,8 @@ mod tests {
         let file = "name,type,id,called_by\napp,service,1,\ndb,database,2,app; far-away\n";
         let sheet = sheet(file);
         assert_eq!(sheet.unanswered(), ["far-away"]);
-        let others = [("x/app".to_owned(), "app".to_owned(), other), ("y".to_owned(), "far-away".to_owned(), other)];
-        let checked = sheet.check(&others);
+        // The other source has an `app` too, but nobody asks for it.
+        let checked = sheet.check(&|_: &str| Found::One(other));
         assert_eq!(checked.problems, []);
         let from: Vec<&End> = checked.snapshot.edges.iter().map(|edge| &edge.from).collect();
         assert_eq!(from, [&End::Here("1".to_owned()), &End::Other(other)]);
@@ -504,15 +552,23 @@ mod tests {
     #[test]
     fn never_picks_one_of_two_assets_with_the_same_name() {
         let file = "name,type,id,called_by\napp,service,1,\napp,service,2,\ndb,database,3,app\nq,queue,4,1\n";
-        let checked = sheet(file).check(&[]);
+        let checked = sheet(file).check(&nowhere);
         assert_eq!(problems(&checked), [(4, "Several assets are called app. Use an ID instead")]);
         assert_eq!(checked.snapshot.edges.len(), 1);
     }
 
     #[test]
+    fn says_how_to_choose_between_several_elsewhere() {
+        let file = "name,type,called_by\nvm,server,app\n";
+        let checked = sheet(file).check(&|_: &str| Found::Several("app is in a and b".to_owned()));
+        assert_eq!(problems(&checked), [(2, "app is in a and b")]);
+        assert!(!checked.snapshot.complete);
+    }
+
+    #[test]
     fn a_row_that_points_to_a_bad_row_is_bad_too() {
         let file = "name,type,called_by\na,server,nobody\nb,server,a\nc,server,b\nd,server,\n";
-        let checked = sheet(file).check(&[]);
+        let checked = sheet(file).check(&nowhere);
         assert_eq!(
             problems(&checked),
             [
@@ -538,7 +594,7 @@ mod tests {
     #[test]
     fn strange_text_is_only_text() {
         let file = "\u{feff}name,type\n\"=HYPERLINK(\"\"http://x\"\")\",server\n<script>,\"we,ird\"\n";
-        let checked = sheet(file).check(&[]);
+        let checked = sheet(file).check(&nowhere);
         assert_eq!(checked.snapshot.assets[0].name, "=HYPERLINK(\"http://x\")");
         assert_eq!(checked.snapshot.assets[1].name, "<script>");
         assert_eq!(checked.snapshot.assets[1].asset_type, "we,ird");

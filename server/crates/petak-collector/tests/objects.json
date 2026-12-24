@@ -7,6 +7,22 @@
    "kind": "Node",
    "metadata": {
     "name": "node-01"
+   },
+   "status": {
+    "addresses": [
+     {
+      "type": "InternalIP",
+      "address": "192.0.2.17"
+     },
+     {
+      "type": "Hostname",
+      "address": "node-01"
+     },
+     {
+      "type": "InternalDNS",
+      "address": "node-01.internal.example"
+     }
+    ]
    }
   },
   {
@@ -203,7 +219,14 @@
       ],
       "volumes": []
      }
-    }
+    },
+    "volumeClaimTemplates": [
+     {
+      "metadata": {
+       "name": "data"
+      }
+     }
+    ]
    }
   },
   {
@@ -248,6 +271,14 @@
    "kind": "PersistentVolumeClaim",
    "metadata": {
     "name": "data-pg-transactions-0",
+    "namespace": "payments"
+   }
+  },
+  {
+   "apiVersion": "v1",
+   "kind": "PersistentVolumeClaim",
+   "metadata": {
+    "name": "data-pg-transactions-1",
     "namespace": "payments"
    }
   },
@@ -386,6 +417,44 @@
       "volumes": []
      }
     }
+   }
+  },
+  {
+   "apiVersion": "batch/v1",
+   "kind": "Job",
+   "metadata": {
+    "name": "migrate-cards",
+    "namespace": "payments"
+   },
+   "spec": {
+    "template": {
+     "metadata": {
+      "labels": {
+       "a": "b"
+      }
+     },
+     "spec": {
+      "containers": [
+       {
+        "name": "main",
+        "image": "registry.example/migrate:1"
+       }
+      ],
+      "volumes": []
+     }
+    }
+   },
+   "status": {
+    "conditions": [
+     {
+      "type": "SuccessCriteriaMet",
+      "status": "True"
+     },
+     {
+      "type": "Complete",
+      "status": "True"
+     }
+    ]
    }
   },
   {
@@ -567,6 +636,10 @@
       "port": 80,
       "protocol": "TCP"
      }
+    ],
+    "clusterIP": "198.51.100.7",
+    "clusterIPs": [
+     "198.51.100.7"
     ]
    }
   },
@@ -637,6 +710,10 @@
       "port": 80,
       "protocol": "TCP"
      }
+    ],
+    "clusterIP": "None",
+    "clusterIPs": [
+     "None"
     ]
    }
   },
@@ -721,7 +798,22 @@
       "port": 80,
       "protocol": "TCP"
      }
+    ],
+    "clusterIPs": [
+     "198.51.100.8"
     ]
+   },
+   "status": {
+    "loadBalancer": {
+     "ingress": [
+      {
+       "ip": "203.0.113.9"
+      },
+      {
+       "hostname": "lb.example."
+      }
+     ]
+    }
    }
   },
   {
@@ -830,7 +922,27 @@
        }
       ]
      }
+    ],
+    "hostnames": [
+     "pay.example",
+     "*.pay.example"
     ]
+   }
+  },
+  {
+   "apiVersion": "v1",
+   "kind": "Namespace",
+   "metadata": {
+    "name": "payments",
+    "labels": {
+     "kubernetes.io/metadata.name": "payments",
+     "pod-security.kubernetes.io/enforce": "baseline",
+     "example.com/cost-center": "7",
+     "team": "payment"
+    },
+    "annotations": {
+     "note": "never leaves the cluster"
+    }
    }
   }
  ]
