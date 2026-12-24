@@ -1,10 +1,13 @@
 //! Saves a snapshot. Either all of it is saved, or nothing is.
 
-use std::{collections::HashMap, time::Instant};
+use std::{
+    collections::{BTreeSet, HashMap},
+    time::Instant,
+};
 
 use petak_core::{
     ids::{AssetId, SourceId, TeamId},
-    snapshot::{Snapshot, SnapshotAsset},
+    snapshot::{End, Snapshot, SnapshotAsset, SnapshotEdge},
     sync::{self, AssetChange, EdgeChange, EdgePlan, Known, KnownAsset, KnownEdge},
     types::{AssetType, EdgeKind, KnownType, Technology},
 };
@@ -127,7 +130,8 @@ impl Store {
             .await?;
 
         let known_edges = known_edges(&mut tx, source).await?;
-        let edges = sync::plan_edges(plan.edges, &ids, &known, &known_edges, plan.complete);
+        let at = at_addresses(&mut tx, &plan.edges).await?;
+        let edges = sync::plan_edges(plan.edges, &ids, &at, &known, &known_edges, plan.complete);
         save_edges(&mut tx, source, &edges, now).await?;
         calls::save_clues(&mut tx, source, plan.clues, &ids, plan.complete).await?;
 
@@ -200,6 +204,40 @@ async fn known(tx: &mut PgConnection, source: SourceId) -> Result<Known> {
     })
     .collect();
     Ok(Known { first: row.first, accept_small: row.accept_small, assets })
+}
+
+/// The asset at every address that these edges name, when there is exactly one. A Service with an outside name is only
+/// another word for what it leads to, so it does not count.
+async fn at_addresses(tx: &mut PgConnection, edges: &[SnapshotEdge]) -> Result<HashMap<String, AssetId>> {
+    let wanted: BTreeSet<&String> = edges
+        .iter()
+        .flat_map(|edge| [&edge.from, &edge.to])
+        .filter_map(|end| match end {
+            End::At(address) => Some(address),
+            End::Here(_) | End::Other(_) => None,
+        })
+        .collect();
+    if wanted.is_empty() {
+        return Ok(HashMap::new());
+    }
+    let list: Vec<String> = wanted.iter().map(|address| (*address).clone()).collect();
+    let rows = sqlx::query!(
+        r#"SELECT a.id, a.details->>'addresses' AS "addresses!" FROM assets a JOIN sources s ON s.id = a.source_id
+           WHERE a.parent_id IS NULL AND a.missing_since IS NULL
+             AND string_to_array(a.details->>'addresses', ', ') && $1
+             AND NOT (s.kind = 'kubernetes' AND a.type = $2)"#,
+        &list,
+        KnownType::ExternalApi.id()
+    )
+    .fetch_all(tx)
+    .await?;
+    let mut found: HashMap<String, Option<AssetId>> = HashMap::new();
+    for row in &rows {
+        for address in row.addresses.split(", ").filter(|address| wanted.contains(&(*address).to_owned())) {
+            found.entry(address.to_owned()).and_modify(|only| *only = None).or_insert(Some(row.id.into()));
+        }
+    }
+    Ok(found.into_iter().filter_map(|(address, id)| Some((address, id?))).collect())
 }
 
 async fn known_edges(tx: &mut PgConnection, source: SourceId) -> Result<Vec<KnownEdge>> {
@@ -425,21 +463,21 @@ pub(crate) async fn write_edge_changes(
 
 /// Removes what has been gone for long enough.
 async fn tidy(tx: &mut PgConnection, source: SourceId, now: OffsetDateTime) -> Result<()> {
-    // Clusters start tasks all day long, and nobody wants to clean up after each of them. A kind that petak does not know,
-    // such as a run of a pipeline, is given some time. What others rely on stays, and so does whatever somebody has said
-    // something about: then it was not just a task.
+    // Clusters start tasks all day long, and nobody wants to clean up after each of them. Nodes are replaced too, but for a
+    // few days people want to know which one is gone. The same goes for a kind that petak does not know, such as a run of a
+    // pipeline. What others rely on stays, and so does whatever somebody has said something about.
     sqlx::query!(
         "DELETE FROM assets a USING sources s
          WHERE a.source_id = $1 AND s.id = $1 AND s.kind = 'kubernetes' AND a.parent_id IS NULL
-           AND (a.missing_since IS NOT NULL AND a.type = ANY($2) OR a.missing_since < $3 AND a.type = $4)
-           AND NOT EXISTS (SELECT 1 FROM edges e WHERE e.to_id = a.id)
+           AND (a.missing_since IS NOT NULL AND a.type = ANY($2) OR a.missing_since < $3 AND a.type = ANY($4))
+           AND NOT EXISTS (SELECT 1 FROM edges e WHERE e.to_id = a.id AND e.kind <> 'runs_on')
            AND NOT EXISTS (SELECT 1 FROM edges e WHERE e.from_id = a.id AND e.source_id IS NULL)
            AND NOT EXISTS (SELECT 1 FROM manual_owners m WHERE m.asset_id = a.id)
            AND NOT EXISTS (SELECT 1 FROM notes n WHERE n.asset_id = a.id)",
         source.0,
         &task_types(),
         now - KEEP_MEMBERS,
-        AssetType::UNKNOWN_ID
+        &[AssetType::UNKNOWN_ID, KnownType::KubernetesNode.id()].map(str::to_owned)
     )
     .execute(&mut *tx)
     .await?;

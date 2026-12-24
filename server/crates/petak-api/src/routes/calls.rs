@@ -21,7 +21,7 @@ use time::OffsetDateTime;
 use utoipa::ToSchema;
 
 use crate::{
-    app::{App, now},
+    app::{App, Seen, now},
     auth::{Editor, Viewer},
     dto::{GroupRef, TeamQuery, chosen_team, group_ref, page, page_size},
     error::{Answer, ApiError, ErrorBody},
@@ -107,10 +107,11 @@ fn clues(
 pub async fn list(
     _: Viewer,
     State(app): State<App>,
+    seen: Seen,
     query: Result<Query<TeamQuery>, QueryRejection>,
 ) -> Answer<UnknownCalls> {
     let Query(query) = query?;
-    let copy = app.copy();
+    let copy = seen.copy;
     let graph = &copy.graph;
     let team = chosen_team(graph, query.team.as_deref())?;
     let is_chosen = |ix: &Ix| team.is_none_or(|team| graph.group(*ix).is_some_and(|group| group.team == team));

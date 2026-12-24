@@ -3,6 +3,8 @@
 
 mod support;
 
+use std::collections::BTreeSet;
+
 use petak_core::{
     graph::Graph,
     ids::{AssetId, SourceId, TeamId},
@@ -249,6 +251,44 @@ async fn old_missing_things_are_removed_and_groups_stay() {
     assert_eq!(db.count("SELECT count(*) FROM assets").await, 3);
 }
 
+/// Many companies still have a database outside of the cluster, and a Service that leads there.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_service_finds_the_server_at_its_address() {
+    let db = Database::new().await;
+    let store = &db.store;
+    let cluster = source(store, "cluster").await;
+    let file = store.create_source(SourceKind::Csv, "servers", None, CLI, NOW).await.unwrap();
+    let at = |name: &str, kind: &str, addresses: &str| SnapshotAsset {
+        asset_type: kind.to_owned(),
+        details: [("addresses".to_owned(), addresses.to_owned())].into(),
+        ..group(name, "x")
+    };
+    let leads = |from: &str, address: &str| {
+        let mut one = edge(from, "", EdgeKind::Calls);
+        one.to = End::At(address.to_owned());
+        one
+    };
+    let sync = async || {
+        let services = vec![group("db", "x"), at("cards", "external-api", "api.cards.example"), group("two", "x")];
+        let edges = vec![leads("db", "10.9.8.7"), leads("cards", "api.cards.example"), leads("two", "10.0.0.1")];
+        store.sync(cluster, snapshot(services, edges), NOW).await.unwrap();
+        let graph = Graph::build(store.load_graph().await.unwrap().input);
+        let name = |ix| graph.group(ix).unwrap().name.to_string();
+        graph.links().iter().map(|link| (name(link.from), name(link.to))).collect::<Vec<_>>()
+    };
+    assert_eq!(sync().await, [], "nobody is there yet");
+    let servers = vec![
+        at("old-db", "server", "old-db.corp.example, 10.9.8.7"),
+        at("gateway-1", "server", "10.0.0.1"),
+        at("gateway-2", "server", "10.0.0.1"),
+        at("cards-proxy", "server", "api.cards.example"),
+    ];
+    store.sync(file, snapshot(servers, Vec::new()), NOW).await.unwrap();
+    // An address that two servers share leads to nobody. A Service with an outside name is not at that address itself.
+    let pair = |a: &str, b: &str| (a.to_owned(), b.to_owned());
+    assert_eq!(sync().await, [pair("cards", "cards-proxy"), pair("db", "old-db")]);
+}
+
 /// Clusters start tasks all day long. Without this, every one of them would stay on the map forever.
 #[tokio::test(flavor = "multi_thread")]
 async fn tasks_go_away_by_themselves_unless_they_matter_to_someone() {
@@ -259,13 +299,14 @@ async fn tasks_go_away_by_themselves_unless_they_matter_to_someone() {
     let stay = || ["app", "front", "other"].map(|name| group(name, "x")).to_vec();
     let tasks = ["build-1", "legacy-pod", "noted-pod", "owned-pod", "calling-pod"].map(|name| of(name, "pod"));
     let more = [of("migrate", "job"), of("pipeline-x2x9k", "PipelineRun"), of("worker", "deployment")];
+    let more = [more.as_slice(), &[of("node-1", "Node")]].concat();
     let all = [stay(), tasks.to_vec(), more.to_vec()].concat();
     // Something in the cluster calls this one, so it is no task, whatever it looks like.
     store.sync(cluster, snapshot(stay(), Vec::new()), NOW).await.unwrap();
-    let calls = vec![edge("front", "legacy-pod", EdgeKind::Calls)];
+    let calls = vec![edge("front", "legacy-pod", EdgeKind::Calls), edge("build-1", "node-1", EdgeKind::RunsOn)];
     store.sync(cluster, snapshot(all, calls), NOW + Duration::minutes(1)).await.unwrap();
     // Nobody can read about every task that starts. The others are news.
-    assert_eq!(db.count("SELECT count(*) FROM changes WHERE kind = 'asset_added'").await, 2);
+    assert_eq!(db.count("SELECT count(*) FROM changes WHERE kind = 'asset_added'").await, 3);
 
     let team = store.create_team("Red", Reach::default(), CLI, NOW).await.unwrap();
     let (owned, noted) = (find(store, "owned-pod").await, find(store, "noted-pod").await);
@@ -283,8 +324,12 @@ async fn tasks_go_away_by_themselves_unless_they_matter_to_someone() {
         graph.groups().filter(|(_, one)| one.is_missing()).map(|(_, one)| one.name.to_string()).collect::<Vec<_>>()
     };
     let matter = ["calling-pod", "legacy-pod", "noted-pod", "owned-pod"];
-    // A kind that petak does not know may come back.
-    assert_eq!(left(Duration::hours(1)).await, [&matter[..], &["pipeline-x2x9k", "worker"]].concat());
+    // A kind that petak does not know may come back, and people ask which node is gone.
+    let hour = [&matter[..3], &["node-1"], &matter[3..], &["pipeline-x2x9k", "worker"]].concat();
+    assert_eq!(
+        left(Duration::hours(1)).await.iter().collect::<BTreeSet<_>>(),
+        hour.iter().map(|one| (*one).to_owned()).collect::<Vec<_>>().iter().collect()
+    );
     assert_eq!(left(Duration::days(9)).await, [&matter[..], &["worker"]].concat());
 
     // The rest waits for an admin.

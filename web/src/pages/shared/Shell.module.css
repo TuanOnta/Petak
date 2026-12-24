@@ -65,6 +65,63 @@
   }
 }
 
+.clusters {
+  position: relative;
+  cursor: pointer;
+}
+
+.clusters[data-on] {
+  color: var(--yellow);
+}
+
+.clusters > select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.clusters:has(select:focus-visible) {
+  outline: 3px solid #ffffff;
+  outline-offset: -3px;
+}
+
+.only {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-left: 14px;
+  border-radius: 12px;
+  background: var(--mid);
+  color: var(--soft);
+  font-weight: 600;
+}
+
+.only strong {
+  color: var(--yellow);
+}
+
+.only > button {
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 12px;
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.only > button:hover {
+  background: var(--row-hover);
+}
+
+.which {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 12px;
+  text-overflow: ellipsis;
+}
+
 .glyph {
   position: relative;
   display: flex;

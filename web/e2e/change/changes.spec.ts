@@ -232,6 +232,19 @@ test.describe('an admin', () => {
     await expect(page.getByRole('option', { name: /twin-app Deployment in Twin A/ })).toBeVisible();
     await expect(page.getByRole('option', { name: /twin-app Deployment in Twin B/ })).toBeVisible();
 
+    // Somebody looks at only one of them, and then a link leads to the other one.
+    await page.goto('/city');
+    const clusters = page.getByRole('combobox', { name: 'Show only one cluster' });
+    await clusters.selectOption({ label: 'Twin A' });
+    // The demo company is another cluster. What came from files stays.
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^\d assets/);
+    await expect(page.getByText('Only Twin A')).toBeVisible();
+    await page.reload();
+    await expect(page.getByText('Only Twin A')).toBeVisible();
+    await page.goto(`/open?q=${alert}`);
+    await expect(page.getByText('This is the one in Twin B.')).toBeVisible();
+    await expect(clusters).toHaveValue('');
+
     await page.goto('/manage/sources');
     await page
       .getByRole('row', { name: /Twin B/ })

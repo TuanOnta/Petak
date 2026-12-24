@@ -11,6 +11,7 @@ import { Icon } from '../../ui/Icon';
 import { type Option, Picker } from '../../ui/Picker';
 import { ui, useSettled } from '../../ui/parts';
 import { brief, count, fullName, kind } from '../../ui/words';
+import { OnlyHere } from './Clusters';
 import styles from './Finder.module.css';
 import jump from './Jump.module.css';
 
@@ -145,6 +146,7 @@ export const Panel = ({
           )}
         </Picker>
       )}
+      {!(search && searching) && <OnlyHere />}
       {!(search && searching) && children}
     </section>
   );

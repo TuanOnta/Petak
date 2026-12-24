@@ -3,6 +3,7 @@
 use std::{
     cmp::Reverse,
     collections::{BTreeSet, HashSet},
+    sync::Arc,
 };
 
 use axum::{
@@ -21,7 +22,7 @@ use time::OffsetDateTime;
 use utoipa::{IntoParams, ToSchema};
 
 use crate::{
-    app::{App, Copy},
+    app::{App, Copy, Seen},
     auth::Viewer,
     dto::{GroupRef, TeamRef, ViewRef, group_ref, team_ref, view_ref},
     error::Answer,
@@ -152,6 +153,16 @@ pub fn nearly(copy: &Copy, typed: &str) -> (Fit, Vec<Ix>, Option<Ix>) {
     (Fit::Named, named.groups, named.only)
 }
 
+/// Where to search. An alert can be about another cluster than the only one that somebody looks at.
+fn searched(seen: &Seen, typed: &str) -> Arc<Copy> {
+    if Arc::ptr_eq(&seen.copy, &seen.all) {
+        return seen.copy.clone();
+    }
+    let meant = at_address(&seen.all, typed).unwrap_or_else(|| nearly(&seen.all, typed)).2;
+    let id = meant.and_then(|ix| seen.all.graph.group(ix)).map(|group| group.id);
+    if id.is_some_and(|id| seen.copy.find(id).is_none()) { seen.all.clone() } else { seen.copy.clone() }
+}
+
 /// The group that has exactly this name, or that has a member with exactly this name. When several have it, and they are
 /// the parts of one application, it is the part that holds up the others.
 fn only(graph: &Graph, items: &[SearchItem], exact: &str) -> Option<AssetId> {
@@ -173,12 +184,13 @@ fn only(graph: &Graph, items: &[SearchItem], exact: &str) -> Option<AssetId> {
 pub async fn search(
     _: Viewer,
     State(app): State<App>,
+    seen: Seen,
     query: Result<Query<SearchQuery>, QueryRejection>,
 ) -> Answer<SearchResults> {
     let Query(query) = query?;
     let typed = cleaned(&query.q);
     let words = text::search_words(&typed);
-    let copy = app.copy();
+    let copy = searched(&seen, &typed);
     let graph = &copy.graph;
     let mut items: Vec<SearchItem> = Vec::new();
     let exact = text::search_form(typed.trim());

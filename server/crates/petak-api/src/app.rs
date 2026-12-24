@@ -1,11 +1,16 @@
 //! What every request can use: the store, and the copy of the graph in memory.
 
 use std::{
-    sync::{Arc, OnceLock},
+    collections::HashMap,
+    sync::{Arc, OnceLock, PoisonError},
     time::{Duration, Instant},
 };
 
 use arc_swap::ArcSwap;
+use axum::{
+    extract::{FromRef, FromRequestParts},
+    http::request::Parts,
+};
 use petak_core::{
     graph::{Graph, Group, Ix},
     ids::{AssetId, SourceId},
@@ -17,7 +22,11 @@ use petak_store::{Outcome, Pulse, Store, StoreError};
 use time::OffsetDateTime;
 use tokio::sync::Mutex;
 
-use crate::{auth::Turnstile, dto::NO_OWNER};
+use crate::{
+    auth::{Turnstile, cookie},
+    dto::NO_OWNER,
+    error::ApiError,
+};
 
 /// How often the server looks for a newer graph.
 const CHECK: Duration = Duration::from_secs(2);
@@ -29,6 +38,8 @@ pub struct Copy {
     pub pulse: Pulse,
     holds: OnceLock<Vec<Holds>>,
     texts: OnceLock<Vec<SearchText>>,
+    /// The same moment with only one cluster in it, for those that somebody looks at.
+    clusters: std::sync::Mutex<HashMap<SourceId, Arc<Copy>>>,
 }
 
 /// A group in the form that people search in.
@@ -40,6 +51,22 @@ struct SearchText {
 }
 
 impl Copy {
+    fn new(graph: Graph, pulse: Pulse, holds: OnceLock<Vec<Holds>>) -> Self {
+        Self { graph, pulse, holds, texts: OnceLock::new(), clusters: std::sync::Mutex::default() }
+    }
+
+    /// The same without the other clusters. Everything when there is no such cluster.
+    fn only(self: &Arc<Self>, cluster: SourceId) -> Arc<Self> {
+        if !self.graph.sources().iter().any(|source| source.is_cluster && source.id == cluster) {
+            return self.clone();
+        }
+        let mut known = self.clusters.lock().unwrap_or_else(PoisonError::into_inner);
+        let one = known
+            .entry(cluster)
+            .or_insert_with(|| Arc::new(Self::new(self.graph.only(cluster), self.pulse, OnceLock::new())));
+        one.clone()
+    }
+
     /// What every group holds up, in the order of the groups. Worked out once.
     pub fn holds(&self) -> &[Holds] {
         self.holds.get_or_init(|| self.graph.all_holds())
@@ -187,7 +214,7 @@ impl App {
         // Every change raises the version by one, so this one was the only one.
         if pulse.version == old.pulse.version + 1 && pulse.synced_at == old.pulse.synced_at {
             let (graph, holds) = (change(&old.graph), holds(&old));
-            self.0.copy.store(Arc::new(Copy { graph, pulse, holds, texts: OnceLock::new() }));
+            self.0.copy.store(Arc::new(Copy::new(graph, pulse, holds)));
             return Ok(());
         }
         drop(one);
@@ -217,7 +244,51 @@ async fn load(store: &Store) -> Result<Copy, StoreError> {
         .map_err(|_| StoreError::Unreadable("a graph that could not be built".to_owned()))?;
     let milliseconds = start.elapsed().as_millis() as u64;
     tracing::info!(version = pulse.version, groups = graph.len(), milliseconds, "the graph is loaded");
-    Ok(Copy { graph, pulse, holds: OnceLock::new(), texts: OnceLock::new() })
+    Ok(Copy::new(graph, pulse, OnceLock::new()))
+}
+
+/// The cookie that names the only cluster somebody wants to see. It is no secret, and it changes only what is shown.
+const ONLY: &str = "petak_only";
+
+/// The graph that somebody looks at: all of it, or only one cluster.
+#[derive(Clone, Debug)]
+pub struct Seen {
+    pub copy: Arc<Copy>,
+    /// With every cluster in it.
+    pub all: Arc<Copy>,
+}
+
+impl Seen {
+    /// The graph for a page about these assets. A link can lead to another cluster than the chosen one. Numbers about one
+    /// asset must never leave out the cluster it is in, so then the web app goes back to all of them.
+    pub fn with(&self, assets: &[AssetId]) -> Result<Arc<Copy>, ApiError> {
+        let is_elsewhere = |asset: &AssetId| self.copy.find(*asset).is_none() && self.all.find(*asset).is_some();
+        if assets.iter().any(is_elsewhere) {
+            return Err(ApiError::conflict("other_cluster", "This is in another cluster than the one you look at."));
+        }
+        Ok(self.copy.clone())
+    }
+}
+
+impl<S> FromRequestParts<S> for Seen
+where
+    App: FromRef<S>,
+    S: Send + Sync,
+{
+    type Rejection = ApiError;
+
+    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, ApiError> {
+        let all = App::from_ref(state).copy();
+        let copy = match cookie(&parts.headers, ONLY).and_then(|id| id.parse::<SourceId>().ok()) {
+            None => all.clone(),
+            // Working this out for a large company takes a moment, and only the first time.
+            Some(cluster) => {
+                let all = all.clone();
+                tokio::task::spawn_blocking(move || all.only(cluster)).await.map_err(|_| ApiError::broken())?
+            }
+        };
+        Ok(Self { copy, all })
+    }
 }
 
 pub fn now() -> OffsetDateTime {

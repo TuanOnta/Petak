@@ -30,7 +30,7 @@ use utoipa::ToSchema;
 use uuid::Uuid;
 
 use crate::{
-    app::{App, Copy, now},
+    app::{App, Copy, Seen, now},
     auth::{Admin, Editor, Viewer},
     dto::{FlowRef, GroupRef, ListQuery, TeamRef, cleaned, group_ref, group_refs, page_size, team_ref},
     error::{Answer, ApiError, ErrorBody},
@@ -80,13 +80,9 @@ pub struct UnownedList {
 
 /// Assets without an owner, highest impact first
 #[utoipa::path(get, path = "/api/unowned", tag = "Owners", params(ListQuery), responses((status = 200, body = UnownedList)))]
-pub async fn unowned(
-    _: Viewer,
-    State(app): State<App>,
-    query: Result<Query<ListQuery>, QueryRejection>,
-) -> Answer<UnownedList> {
+pub async fn unowned(_: Viewer, seen: Seen, query: Result<Query<ListQuery>, QueryRejection>) -> Answer<UnownedList> {
     let Query(query) = query?;
-    let copy = app.copy();
+    let copy = seen.copy;
     let graph = &copy.graph;
     let words = text::search_words(&query.q);
     let nobody: Vec<Ix> = graph.owned_by(None).collect();

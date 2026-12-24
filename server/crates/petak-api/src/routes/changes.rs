@@ -24,7 +24,7 @@ use time::{Duration, OffsetDateTime};
 use utoipa::{IntoParams, ToSchema};
 
 use crate::{
-    app::{App, now},
+    app::{App, Seen, now},
     auth::Viewer,
     dto::{TeamRef, ViewRef, chosen_team, page_size, team_ref, view_ref},
     error::{Answer, ApiError, ErrorBody},
@@ -165,10 +165,11 @@ pub struct ChangeList {
 pub async fn list(
     _: Viewer,
     State(app): State<App>,
+    seen: Seen,
     query: Result<Query<ChangesQuery>, QueryRejection>,
 ) -> Answer<ChangeList> {
     let Query(query) = query?;
-    let copy = app.copy();
+    let copy = seen.copy;
     let graph = &copy.graph;
     let filter = ChangeFilter {
         before: query.cursor,
@@ -230,6 +231,7 @@ pub struct DaysOfChanges {
 pub async fn days(
     _: Viewer,
     State(app): State<App>,
+    seen: Seen,
     query: Result<Query<DaysQuery>, QueryRejection>,
 ) -> Answer<DaysOfChanges> {
     let Query(query) = query?;
@@ -238,7 +240,7 @@ pub async fn days(
     }
     let filter = ChangeFilter {
         since: Some(now() - Duration::days(DAYS)),
-        ..chosen(&app.copy().graph, &query.q, query.team.as_deref())?
+        ..chosen(&seen.copy.graph, &query.q, query.team.as_deref())?
     };
     let days = app.store().changes_by_day(&filter, query.ahead).await?;
     let items =
@@ -267,9 +269,14 @@ pub struct Suspects {
 /// What changed lately in an asset, in who calls it, and in everything it needs. When it fails, look here first
 #[utoipa::path(get, path = "/api/assets/{id}/changes", tag = "Assets", params(("id" = String, Path)),
     responses((status = 200, body = Suspects), (status = 404, body = ErrorBody)))]
-pub async fn suspects(_: Viewer, State(app): State<App>, id: Result<Path<AssetId>, PathRejection>) -> Answer<Suspects> {
+pub async fn suspects(
+    _: Viewer,
+    State(app): State<App>,
+    seen: Seen,
+    id: Result<Path<AssetId>, PathRejection>,
+) -> Answer<Suspects> {
     let Path(id) = id?;
-    let copy = app.copy();
+    let copy = seen.with(&[id])?;
     let graph = &copy.graph;
     let start = copy.find(id).ok_or_else(gone)?;
     let since = now() - LATELY;

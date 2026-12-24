@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use axum::{
     Json,
     extract::{
-        Path, Query, State,
+        Path, Query,
         rejection::{PathRejection, QueryRejection},
     },
 };
@@ -20,7 +20,7 @@ use time::OffsetDateTime;
 use utoipa::{IntoParams, ToSchema};
 
 use crate::{
-    app::{App, Copy},
+    app::{Copy, Seen},
     auth::Viewer,
     dto::{FlowRef, GroupRef, NO_OWNER, TeamRef, Unit, ViewRef, flow_ref, group_ref, team_ref, unit, view_ref},
     error::{Answer, ApiError, ErrorBody},
@@ -484,12 +484,12 @@ fn view(copy: &Copy, owner: Owner, query: &ViewQuery) -> Result<TeamView, ApiErr
     responses((status = 200, body = TeamView), (status = 404, body = ErrorBody)))]
 pub async fn team(
     _: Viewer,
-    State(app): State<App>,
+    seen: Seen,
     id: Result<Path<TeamId>, PathRejection>,
     query: Result<Query<ViewQuery>, QueryRejection>,
 ) -> Answer<TeamView> {
     let (Path(id), Query(query)) = (id?, query?);
-    let copy = app.copy();
+    let copy = seen.with(query.asset.as_slice())?;
     let team = copy
         .graph
         .find_team(id)
@@ -500,13 +500,10 @@ pub async fn team(
 /// Everything without an owner and what it touches
 #[utoipa::path(get, path = "/api/unowned/view", tag = "Map", params(ViewQuery),
     responses((status = 200, body = TeamView), (status = 404, body = ErrorBody)))]
-pub async fn unowned(
-    _: Viewer,
-    State(app): State<App>,
-    query: Result<Query<ViewQuery>, QueryRejection>,
-) -> Answer<TeamView> {
+pub async fn unowned(_: Viewer, seen: Seen, query: Result<Query<ViewQuery>, QueryRejection>) -> Answer<TeamView> {
     let Query(query) = query?;
-    Ok(Json(view(&app.copy(), None, &query)?))
+    let copy = seen.with(query.asset.as_slice())?;
+    Ok(Json(view(&copy, None, &query)?))
 }
 
 /// The number of groups per team, for lists.

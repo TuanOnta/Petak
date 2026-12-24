@@ -50,7 +50,7 @@ fn clues_of(objects: &Objects) -> Vec<String> {
     let show = |clue: &SnapshotEdge| {
         let end = |end: &End| match end {
             End::Here(id) => id.trim_start_matches("apps/Deployment/").to_owned(),
-            End::Other(_) => panic!("only a file can do that"),
+            End::Other(_) | End::At(_) => panic!("these are all in the cluster"),
         };
         assert_eq!(clue.evidence.found_in.as_deref(), Some("Network policy"));
         let over = clue.evidence.over.as_deref().unwrap_or("anything");

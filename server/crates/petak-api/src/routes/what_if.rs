@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 
 use axum::{
     Json,
-    extract::{Query, State, rejection::QueryRejection},
+    extract::{Query, rejection::QueryRejection},
 };
 use petak_core::{
     graph::Ix,
@@ -15,7 +15,7 @@ use time::OffsetDateTime;
 use utoipa::{IntoParams, ToSchema};
 
 use crate::{
-    app::{App, Copy},
+    app::{Copy, Seen},
     auth::Viewer,
     dto::{GroupRef, group_ref, group_refs},
     error::{Answer, ApiError, ErrorBody},
@@ -82,6 +82,11 @@ pub struct Together {
     pub synced_at: Option<OffsetDateTime>,
 }
 
+/// The IDs in such a list, as far as they are any.
+pub fn named(assets: &str) -> Vec<AssetId> {
+    assets.split(',').filter_map(|id| id.trim().parse().ok()).collect()
+}
+
 /// The groups that a list of IDs names, each one once.
 pub fn starts(copy: &Copy, assets: &str) -> Result<Vec<Ix>, ApiError> {
     let bad = || ApiError::bad_input("bad_assets", format!("Name between 1 and {MOST} assets by their ID."));
@@ -100,13 +105,9 @@ pub fn starts(copy: &Copy, assets: &str) -> Result<Vec<Ix>, ApiError> {
 /// What is affected when several assets fail at the same time
 #[utoipa::path(get, path = "/api/impact", tag = "Map", params(TogetherQuery),
     responses((status = 200, body = Together), (status = 404, body = ErrorBody), (status = 422, body = ErrorBody)))]
-pub async fn together(
-    _: Viewer,
-    State(app): State<App>,
-    query: Result<Query<TogetherQuery>, QueryRejection>,
-) -> Answer<Together> {
+pub async fn together(_: Viewer, seen: Seen, query: Result<Query<TogetherQuery>, QueryRejection>) -> Answer<Together> {
     let Query(query) = query?;
-    let copy = app.copy();
+    let copy = seen.with(&named(&query.assets))?;
     let graph = &copy.graph;
     let starts = starts(&copy, &query.assets)?;
     let impact = graph.impact_of_all(&starts);

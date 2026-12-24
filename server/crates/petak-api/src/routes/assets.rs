@@ -1,6 +1,6 @@
 //! One asset: who owns it, what it is connected to, what it holds up, and its members.
 
-use std::collections::HashMap;
+use std::{collections::HashMap, sync::Arc};
 
 use axum::{
     Json,
@@ -24,7 +24,7 @@ use time::OffsetDateTime;
 use utoipa::{IntoParams, ToSchema};
 
 use crate::{
-    app::{App, Copy, now},
+    app::{App, Copy, Seen, now},
     auth::{Admin, Editor, Viewer},
     dto::{GroupRef, TeamRef, Unit, ViewRef, checked_link, group_ref, page_size, team_ref, unit, view_ref},
     error::{Answer, ApiError, ErrorBody},
@@ -216,22 +216,28 @@ fn connections<'g>(
 }
 
 /// The group in the graph that stands for an asset, and the row of the asset.
-async fn look(app: &App, copy: &Copy, id: AssetId) -> Result<(AssetRow, Ix), ApiError> {
+async fn look(app: &App, seen: &Seen, id: AssetId) -> Result<(AssetRow, Arc<Copy>, Ix), ApiError> {
     let row = app.store().asset(id).await.map_err(|error| {
         ApiError::store(error, ("asset_not_found", "This asset does not exist any more."), ("conflict", ""))
     })?;
-    let ix = copy.graph.find(row.parent.unwrap_or(row.id)).ok_or_else(gone)?;
-    Ok((row, ix))
+    let group = row.parent.unwrap_or(row.id);
+    let copy = seen.with(&[group])?;
+    let ix = copy.graph.find(group).ok_or_else(gone)?;
+    Ok((row, copy, ix))
 }
 
 /// One asset, its owner and why, and its direct connections
 #[utoipa::path(get, path = "/api/assets/{id}", tag = "Assets", params(("id" = String, Path)),
     responses((status = 200, body = AssetDetail), (status = 404, body = ErrorBody)))]
-pub async fn one(_: Viewer, State(app): State<App>, id: Result<Path<AssetId>, PathRejection>) -> Answer<AssetDetail> {
+pub async fn one(
+    _: Viewer,
+    State(app): State<App>,
+    seen: Seen,
+    id: Result<Path<AssetId>, PathRejection>,
+) -> Answer<AssetDetail> {
     let Path(id) = id?;
-    let copy = app.copy();
+    let (row, copy, ix) = look(&app, &seen, id).await?;
     let graph = &copy.graph;
-    let (row, ix) = look(&app, &copy, id).await?;
     let group = graph.group(ix).ok_or_else(gone)?;
     let is_group = row.parent.is_none();
     let rules = if row.team_rule.is_some() { app.store().rules().await? } else { Vec::new() };
@@ -388,15 +394,20 @@ pub struct FullImpact {
 /// Everything that is affected when this asset fails
 #[utoipa::path(get, path = "/api/assets/{id}/impact", tag = "Assets", params(("id" = String, Path)),
     responses((status = 200, body = FullImpact), (status = 404, body = ErrorBody)))]
-pub async fn impact(_: Viewer, State(app): State<App>, id: Result<Path<AssetId>, PathRejection>) -> Answer<FullImpact> {
+pub async fn impact(
+    _: Viewer,
+    State(app): State<App>,
+    seen: Seen,
+    id: Result<Path<AssetId>, PathRejection>,
+) -> Answer<FullImpact> {
     let Path(id) = id?;
-    let copy = app.copy();
+    let copy = seen.with(&[id])?;
     let graph = &copy.graph;
     let (name, start) = match graph.find(id).and_then(|ix| Some((graph.group(ix)?.name.to_string(), Start::Group(ix))))
     {
         Some(found) => found,
         None => {
-            let (row, ix) = look(&app, &copy, id).await?;
+            let (row, _, ix) = look(&app, &seen, id).await?;
             let last = graph.group(ix).is_some_and(|group| group.members == 1) && row.missing_since.is_none();
             (row.name, Start::Member { group: ix, last })
         }
@@ -498,11 +509,12 @@ fn member_page(cursor: Option<&str>) -> Result<MemberPage, ApiError> {
 pub async fn members(
     _: Viewer,
     State(app): State<App>,
+    seen: Seen,
     id: Result<Path<AssetId>, PathRejection>,
     query: Result<Query<MemberQuery>, QueryRejection>,
 ) -> Answer<Members> {
     let (Path(id), Query(query)) = (id?, query?);
-    let copy = app.copy();
+    let copy = seen.with(&[id])?;
     let group = copy.graph.group(copy.find(id).ok_or_else(gone)?);
     let missing = if query.missing { Some(true) } else { whole(group) };
     let filter = MemberFilter { words: text::search_words(&query.q), missing };

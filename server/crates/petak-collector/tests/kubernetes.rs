@@ -9,7 +9,7 @@ use petak_core::{
     types::EdgeKind,
 };
 use serde::de::DeserializeOwned;
-use serde_json::Value;
+use serde_json::{Value, json};
 
 const OBJECTS: &str = include_str!("objects.json");
 
@@ -132,10 +132,10 @@ fn connections() {
         edge.from == End::Here("apps/Deployment/payments/payment".to_owned()) && edge.kind == EdgeKind::Calls
     };
     assert!(!snapshot.edges.iter().any(calls));
-    // An edge never points to something that is not in the snapshot.
+    // An edge never points to something that is not in the snapshot, unless it is an address outside of the cluster.
     let ids: Vec<&String> = snapshot.assets.iter().map(|asset| &asset.external_id).collect();
     for end in snapshot.edges.iter().flat_map(|edge| [&edge.from, &edge.to]) {
-        assert!(matches!(end, End::Here(id) if ids.contains(&id)), "{end:?}");
+        assert!(matches!(end, End::Here(id) if ids.contains(&id)) || matches!(end, End::At(_)), "{end:?}");
     }
 }
 
@@ -194,4 +194,86 @@ fn without_deployments_their_pods_still_find_them() {
     let parent = asset(&snapshot, "core/Pod/payments/payment-7d9f-3gv71").parent.as_deref();
     assert_eq!(parent, Some("apps/Deployment/payments/payment"));
     assert_eq!(asset(&snapshot, "apps/Deployment/payments/payment").asset_type, "deployment");
+}
+
+#[test]
+fn whoever_shares_an_address_with_a_load_balancer_relies_on_it() {
+    let balancer = "core/LoadBalancer/payments/web-public";
+    let relies = |objects: &Objects, id: &str| has_edge(&snapshot(objects), id, balancer, EdgeKind::Uses);
+    let (ingress, gateway) =
+        ("networking.k8s.io/Ingress/payments/ing-checkout", "gateway.networking.k8s.io/Gateway/gateways/edge");
+    let all = objects();
+    assert!(relies(&all, ingress) && relies(&all, gateway));
+    // Small clusters give the addresses of their nodes to every load balancer. Then it can be any of them.
+    let mut shared = objects();
+    let mut other =
+        shared.services.iter().find(|one| one.metadata.name.as_deref() == Some("web-public")).unwrap().as_ref().clone();
+    other.metadata.name = Some("other-public".to_owned());
+    shared.services.push(Arc::new(other));
+    assert!(!relies(&shared, ingress) && !relies(&shared, gateway));
+}
+
+#[test]
+fn services_can_lead_out_of_the_cluster() {
+    let snapshot = snapshot(&objects());
+    let mut out: Vec<(String, String, Option<String>)> = Vec::new();
+    for edge in &snapshot.edges {
+        if let (End::Here(from), End::At(address)) = (&edge.from, &edge.to) {
+            out.push((from.clone(), address.clone(), edge.evidence.over.clone()));
+        }
+    }
+    let service = |name: &str| format!("core/Service/payments/{name}");
+    assert_eq!(
+        out,
+        [
+            (service("card-network"), "api.cards.example".to_owned(), None),
+            (service("selects-nothing"), "10.9.8.7".to_owned(), Some("TCP 5432".to_owned())),
+        ]
+    );
+}
+
+/// Many clusters switch things off at night. In the morning, the map must not be a different one.
+#[test]
+fn a_service_keeps_its_workload_while_that_has_no_pods() {
+    let workload = |name: &str, namespace: &str, labels: Value| {
+        let template = json!({ "metadata": { "labels": labels }, "spec": { "containers": [] } });
+        let spec = json!({ "replicas": 0, "selector": { "matchLabels": labels }, "template": template });
+        Arc::new(
+            serde_json::from_value(json!({ "metadata": { "name": name, "namespace": namespace }, "spec": spec }))
+                .unwrap(),
+        )
+    };
+    let service = |name: &str, selector: Value| {
+        let ports = json!([{ "port": 80, "targetPort": 8080 }, { "port": 443, "targetPort": "https" }]);
+        let spec = json!({ "selector": selector, "ports": ports });
+        Arc::new(
+            serde_json::from_value(json!({ "metadata": { "name": name, "namespace": "shop" }, "spec": spec })).unwrap(),
+        )
+    };
+    let snapshot = snapshot(&Objects {
+        deployments: vec![
+            workload("payment", "shop", json!({ "app": "payment", "tier": "back" })),
+            workload("payment-worker", "shop", json!({ "app": "worker", "tier": "back" })),
+            workload("payment", "staging", json!({ "app": "payment", "tier": "back" })),
+        ],
+        services: vec![
+            service("payment", json!({ "app": "payment" })),
+            service("back", json!({ "tier": "back" })),
+            service("nobody", json!({ "app": "payment", "tier": "front" })),
+            service("by-hand", json!({})),
+        ],
+        ..Objects::default()
+    });
+    let found: Vec<(String, Option<&str>)> = snapshot
+        .edges
+        .iter()
+        .map(|edge| match (&edge.from, &edge.to) {
+            (End::Here(from), End::Here(to)) => (format!("{from} > {to}"), edge.evidence.over.as_deref()),
+            other => panic!("{other:?}"),
+        })
+        .collect();
+    let leads = |service: &str, workload: &str| {
+        (format!("core/Service/shop/{service} > apps/Deployment/shop/{workload}"), Some("TCP 8080, TCP 443"))
+    };
+    assert_eq!(found, [leads("back", "payment"), leads("back", "payment-worker"), leads("payment", "payment")]);
 }

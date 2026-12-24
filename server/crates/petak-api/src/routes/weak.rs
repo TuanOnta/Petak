@@ -2,7 +2,7 @@
 
 use axum::{
     Json,
-    extract::{Query, State, rejection::QueryRejection},
+    extract::{Query, rejection::QueryRejection},
 };
 use petak_core::{
     graph::{Graph, Group},
@@ -14,7 +14,7 @@ use serde::Serialize;
 use utoipa::ToSchema;
 
 use crate::{
-    app::App,
+    app::Seen,
     auth::Viewer,
     dto::{GroupRef, Page, TeamQuery, ViewRef, chosen_team, group_ref, page, page_size, view_ref},
     error::{Answer, ErrorBody},
@@ -50,11 +50,11 @@ pub fn reason(graph: &Graph, spot: &WeakSpot) -> String {
     responses((status = 200, body = Page<WeakSpotItem>), (status = 404, body = ErrorBody)))]
 pub async fn list(
     _: Viewer,
-    State(app): State<App>,
+    seen: Seen,
     query: Result<Query<TeamQuery>, QueryRejection>,
 ) -> Answer<Page<WeakSpotItem>> {
     let Query(query) = query?;
-    let copy = app.copy();
+    let copy = seen.copy;
     let graph = &copy.graph;
     let team = chosen_team(graph, query.team.as_deref())?;
     let spots: Vec<(WeakSpot, &Group)> = graph

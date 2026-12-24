@@ -16,6 +16,7 @@ import { Fact } from '../city/City';
 import city from '../city/City.module.css';
 import { cityLabels, cityScene } from '../city/CityMap';
 import { spreadOf } from '../city/spread';
+import { OnlyHere, useOnlyName } from '../shared/Clusters';
 import { lead } from '../shared/Finder';
 import { isReachable, Reach } from '../shared/Reach';
 import { AsMapOrList, SceneStage } from '../shared/Stage';
@@ -50,6 +51,7 @@ export const WhatIf = () => {
     <>
       <section className={styles.side} aria-label="Details">
         <h1 className={ui.title}>What if these fail?</h1>
+        <OnlyHere />
         <Add taken={failing} onAdd={(id) => void go([...failing, id])} />
         {failing.length === 0 ? (
           <p className={ui.lead}>
@@ -169,6 +171,7 @@ const Add = ({ taken, onAdd }: { taken: readonly string[]; onAdd: (id: string) =
 /** `old` while the answer to the last change is on its way. Nobody may copy a message that is about something else. */
 const Answer = ({ plan, old }: { plan: Together; old: boolean }) => {
   const teams = plan.teams.filter((one) => one.team).length;
+  const only = useOnlyName();
   return (
     <div className={`${city.words} ${city.fresh}`} aria-busy={old} style={old ? { opacity: 0.5 } : undefined}>
       <p aria-live="polite" className={styles.answer}>
@@ -182,7 +185,7 @@ const Answer = ({ plan, old }: { plan: Together; old: boolean }) => {
         )}
       </p>
       <CopyButton
-        text={messageFor(plan)}
+        text={messageFor(plan, only)}
         label="Copy a message for them"
         className={`${ui.main} ${city.open}`}
         disabled={old}

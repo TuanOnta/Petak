@@ -131,6 +131,8 @@ pub enum End {
     Here(String),
     /// An asset from another source. Only a CSV import can name one.
     Other(AssetId),
+    /// Whatever has this host name or IP address, in any source. It counts only when petak knows exactly one.
+    At(String),
 }
 
 /// `from` needs `to`.

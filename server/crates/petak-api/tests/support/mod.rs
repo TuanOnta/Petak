@@ -43,6 +43,11 @@ impl As {
         Self::default()
     }
 
+    /// The same person, with one more cookie.
+    pub fn with_cookie(&self, more: &str) -> Self {
+        Self { cookie: self.cookie.as_ref().map(|cookie| format!("{more}; {cookie}")), ..self.clone() }
+    }
+
     pub fn collector(token: &str) -> Self {
         Self { cookie: None, token: Some(token.to_owned()) }
     }

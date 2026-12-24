@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import { queries } from '../../api/queries';
 import { Icon, type IconName } from '../../ui/Icon';
 import { ago } from '../../ui/words';
+import { Clusters } from './Clusters';
 import { Jump } from './Jump';
 import styles from './Shell.module.css';
 
@@ -88,6 +89,7 @@ export const Shell = () => {
           No owner
         </Item>
         <div className={styles.end}>
+          <Clusters />
           <Item
             to="/manage/sources"
             icon="plus"

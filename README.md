@@ -45,7 +45,7 @@ Changed lately, in it or in what it needs (UTC):
 
 ## What it does
 
-- Reads Kubernetes with read-only access, and never reads Secrets. With several clusters, it always says which one it means
+- Reads Kubernetes with read-only access, and never reads Secrets. With several clusters, it always says which one it means, or shows only one of them
 - Reads CSV files for everything else, and finds the old server that a Service in your cluster leads to
 - Finds owners with rules you can check and change, and drafts them from the labels of your workloads and namespaces
 - Shows what is affected when something fails, and whom to call
