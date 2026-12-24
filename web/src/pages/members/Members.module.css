@@ -39,3 +39,12 @@
   display: block;
   overflow-wrap: anywhere;
 }
+
+.replaced {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 8px;
+  margin-top: 10px;
+  color: var(--sheet-muted);
+}

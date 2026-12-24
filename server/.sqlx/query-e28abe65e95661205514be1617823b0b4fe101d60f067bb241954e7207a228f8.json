@@ -1,0 +1,53 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO assets (source_id, external_id, parent_id, type, raw_type, technology, name, namespace, labels,\n                             details, source_team_id, team_id, team_reason, first_seen_at, last_seen_at)\n         SELECT $1, u.external_id, u.parent_id, u.type, u.raw_type, u.technology, u.name, u.namespace, u.labels,\n                u.details, u.team_id, u.owner_id, CASE WHEN u.owner_id IS NOT NULL THEN 'parent' END, $13, $13\n         FROM UNNEST($2::text[], $3::uuid[], $4::text[], $5::text[], $6::text[], $7::text[], $8::text[], $9::jsonb[],\n                     $10::jsonb[], $11::uuid[], $12::uuid[])\n              AS u(external_id, parent_id, type, raw_type, technology, name, namespace, labels, details, team_id, owner_id)\n         ON CONFLICT (source_id, external_id) DO UPDATE SET\n             parent_id = EXCLUDED.parent_id, type = EXCLUDED.type, raw_type = EXCLUDED.raw_type,\n             technology = CASE WHEN $14 THEN EXCLUDED.technology ELSE coalesce(EXCLUDED.technology, assets.technology) END,\n             name = EXCLUDED.name, namespace = EXCLUDED.namespace,\n             labels = CASE WHEN $14 THEN EXCLUDED.labels ELSE assets.labels || EXCLUDED.labels END,\n             details = EXCLUDED.details, source_team_id = EXCLUDED.source_team_id,\n             -- The owner of a group was already decided. Only a member is told here.\n             team_id = CASE WHEN EXCLUDED.parent_id IS NULL THEN assets.team_id ELSE EXCLUDED.team_id END,\n             team_reason = CASE WHEN EXCLUDED.parent_id IS NULL THEN assets.team_reason ELSE EXCLUDED.team_reason END,\n             team_rule_id = CASE WHEN EXCLUDED.parent_id IS NULL THEN assets.team_rule_id END,\n             last_seen_at = EXCLUDED.last_seen_at, missing_since = NULL\n         RETURNING id, external_id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "assets",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "external_id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "assets",
+            "name": "external_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "TextArray",
+        "UuidArray",
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "JsonbArray",
+        "JsonbArray",
+        "UuidArray",
+        "UuidArray",
+        "Timestamptz",
+        "Bool"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "e28abe65e95661205514be1617823b0b4fe101d60f067bb241954e7207a228f8"
+}

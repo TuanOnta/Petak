@@ -15,6 +15,14 @@
   flex: 1;
   min-width: 0;
   min-height: 0;
+}
+
+/* Only the map moves when it is larger than the window. What lies on top of it stays. */
+.scroll {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
   overflow: auto;
 }
 
@@ -29,26 +37,58 @@
   transform: translateX(-50%);
 }
 
+.copy {
+  position: absolute;
+  right: 12px;
+  bottom: 4px;
+  color: var(--soft);
+  font-size: 14px;
+}
+
+.copy[data-corner="left"] {
+  right: auto;
+  left: 0;
+}
+
 .choice {
   position: absolute;
   z-index: 1;
   top: 24px;
   right: 24px;
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   padding: 3px;
   border-radius: 12px;
   background: var(--mid);
 }
 
+.choice::before {
+  position: absolute;
+  inset: 3px 50% 3px 3px;
+  border-radius: 9px;
+  background: var(--slab);
+  transition: transform 180ms var(--quick);
+  content: "";
+}
+
+.choice[data-second]::before {
+  transform: translateX(100%);
+}
+
+:global(:root[data-by="keyboard"]) .choice::before {
+  transition: none;
+}
+
 .choice button {
+  position: relative;
   height: 38px;
   padding: 0 14px;
   border-radius: 9px;
   color: var(--soft);
   font-weight: 700;
+  transition: color 160ms ease;
 }
 
 .choice button[aria-pressed="true"] {
-  background: var(--slab);
   color: #ffffff;
 }

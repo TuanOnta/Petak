@@ -1,0 +1,52 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT from_id, to_id, evidence FROM call_clues WHERE from_id = ANY($1) ORDER BY from_id, to_id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "from_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "call_clues",
+            "name": "from_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "to_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "call_clues",
+            "name": "to_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "evidence",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "call_clues",
+            "name": "evidence"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "6ff9d505b6fddcd2511cee8273a3833889627102aa9ede2493bfb9b9233da5aa"
+}

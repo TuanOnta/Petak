@@ -39,6 +39,15 @@ export class Petak {
   }
 }
 
+/** Waits until everything that moves once has arrived. The dashes on a line never stop, so nobody waits for them. */
+export const settled = async (page: Page): Promise<void> => {
+  await page.waitForTimeout(450);
+  await page.evaluate(async () => {
+    const once = document.getAnimations().filter((one) => one.effect?.getComputedTiming().iterations !== Infinity);
+    await Promise.allSettled(once.map((one) => one.finished));
+  });
+};
+
 /** Fails a test when the page breaks, or when it asks anyone but petak for something. */
 const watch = (page: Page, wrong: string[]) => {
   page.on('pageerror', (error) => wrong.push(`the page broke: ${error.message}`));

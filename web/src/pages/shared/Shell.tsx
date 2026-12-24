@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import { queries } from '../../api/queries';
 import { Icon, type IconName } from '../../ui/Icon';
 import { ago } from '../../ui/words';
+import { Jump } from './Jump';
 import styles from './Shell.module.css';
 
 const Item = ({
@@ -31,7 +32,7 @@ const Item = ({
 );
 
 /** When the last sync finished. The words change by themselves as time passes. */
-const Synced = ({ at }: { at: string | undefined }) => {
+const Synced = ({ at, known }: { at: string | undefined; known: boolean }) => {
   const [, tick] = useState(0);
   useEffect(() => {
     const timer = setInterval(() => tick((n) => n + 1), 20_000);
@@ -46,7 +47,7 @@ const Synced = ({ at }: { at: string | undefined }) => {
           {ago(at)}
         </>
       ) : (
-        'Not synced yet'
+        known && 'Not synced yet'
       )}
     </p>
   );
@@ -54,12 +55,15 @@ const Synced = ({ at }: { at: string | undefined }) => {
 
 export const Shell = () => {
   const path = useRouterState({ select: (state) => state.location.pathname });
-  const sources = useQuery(queries.sources()).data?.items ?? [];
+  const answer = useQuery(queries.sources()).data;
+  const sources = answer?.items ?? [];
   const finished = sources.flatMap((source) => {
     const run = source.lastRun;
     return run?.finishedAt && run.state !== 'failed' ? [run.finishedAt] : [];
   });
-  const trouble = sources.some((source) => source.lastRun?.state === 'failed' || source.lastRun?.state === 'partial');
+  const trouble = sources.some(
+    (source) => source.quietSince || source.lastRun?.state === 'failed' || source.lastRun?.state === 'partial',
+  );
   const inCity = ['/city', '/teams', '/assets'].some((start) => path === start || path.startsWith(`${start}/`));
   const inManage = ['/manage', '/setup'].some((start) => path.startsWith(start));
   return (
@@ -77,6 +81,9 @@ export const Shell = () => {
         <Item to="/routes" icon="routes" active={path === '/routes'}>
           Routes
         </Item>
+        <Item to="/changes" icon="clock" active={path === '/changes'}>
+          Changes
+        </Item>
         <Item to="/no-owner" icon="nobody" active={path === '/no-owner'}>
           No owner
         </Item>
@@ -89,12 +96,13 @@ export const Shell = () => {
           >
             Sources
           </Item>
-          <Synced at={finished.sort().at(-1)} />
+          <Synced at={finished.sort().at(-1)} known={answer !== undefined} />
         </div>
       </nav>
       <div id="page" className={styles.page} tabIndex={-1}>
         <Outlet />
       </div>
+      <Jump />
     </div>
   );
 };

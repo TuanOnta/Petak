@@ -1,7 +1,7 @@
 .page {
   display: grid;
-  grid-template-columns: minmax(0, 620px) 420px;
-  gap: 80px;
+  grid-template-columns: minmax(0, 660px) 400px;
+  gap: 64px;
   align-items: center;
   justify-content: center;
   min-height: 100vh;
@@ -22,11 +22,34 @@
 }
 
 .title {
-  font-size: 56px;
+  font-size: 46px;
   font-weight: 900;
   letter-spacing: -0.04em;
-  line-height: 0.98;
+  line-height: 1;
   text-wrap: balance;
+}
+
+.toy {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.city {
+  display: flex;
+  height: min(46vh, 380px);
+  margin: 0 -14px;
+}
+
+.say {
+  min-height: 24px;
+  color: var(--soft);
+  text-align: center;
+}
+
+.say strong {
+  color: #ffffff;
+  font-weight: 800;
 }
 
 .form {

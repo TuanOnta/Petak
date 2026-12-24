@@ -5,8 +5,8 @@ import { NOBODY } from '../../city/team';
 import { headingSize } from '../../city/view/measure';
 import { Icon } from '../../ui/Icon';
 import { Failure, Loading, ui, useAddressText, useTitle } from '../../ui/parts';
-import { Pager, useRows } from '../../ui/Table';
-import { count, day, since } from '../../ui/words';
+import { DownloadList, Pager, useRows } from '../../ui/Table';
+import { ago, count, day, number, since } from '../../ui/words';
 import { Fact } from '../city/City';
 import city from '../city/City.module.css';
 import { Panel } from '../shared/Finder';
@@ -126,7 +126,9 @@ export const Members = () => {
                     <tr key={member.id}>
                       <th scope="row">{member.name}</th>
                       <td className={member.missingSince ? styles.missing : styles.seen}>
-                        {member.missingSince ? `Not seen since ${since(member.missingSince)}` : 'Seen in the last sync'}
+                        {member.missingSince
+                          ? `Not seen since ${since(member.missingSince)}`
+                          : `Seen ${ago(member.lastSeenAt)}`}
                       </td>
                       <td>{member.runsOn.join(', ') || <span className={ui.muted}>Unknown</span>}</td>
                       <td className={ui.muted}>{day(member.firstSeenAt)}</td>
@@ -141,13 +143,24 @@ export const Members = () => {
                     : 'This is a single asset, so there is no list.'}
                 </p>
               )}
+              {(page?.replaced ?? 0) > 0 && (
+                <p className={styles.replaced}>
+                  {number(page?.replaced ?? 0)} more were here in the last 7 days. Others took their place, or they are
+                  not needed now.
+                  <button type="button" className={ui.text} onClick={() => void go({ missing: 'yes' })}>
+                    See them
+                  </button>
+                </p>
+              )}
               <Pager
                 first={page?.first ?? 0}
                 shown={page?.items.length ?? 0}
                 total={page?.total ?? 0}
                 onPrevious={page?.previous ? () => void go({ ...filter, cursor: page.previous ?? '' }) : undefined}
                 onNext={page?.next ? () => void go({ ...filter, cursor: page.next ?? '' }) : undefined}
-              />
+              >
+                {(page?.total ?? 0) > 0 && !missing && <DownloadList list="members" assets={id} q={q} />}
+              </Pager>
             </>
           )}
         </div>

@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { getRouteApi, useNavigate } from '@tanstack/react-router';
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, useMemo, useState } from 'react';
 import { answer, api, type Schemas } from '../../api/client';
 import { queries, refreshMap } from '../../api/queries';
 import { flowColour } from '../../city/palette';
@@ -8,8 +8,9 @@ import { typeIcon } from '../../icons';
 import { Icon } from '../../ui/Icon';
 import { type Option, Picker } from '../../ui/Picker';
 import { Failure, Loading, Mistake, ui, useSettled, useTitle } from '../../ui/parts';
-import { count, few, number, spelled } from '../../ui/words';
+import { and, count, few, kindAndOwner, number, spelled } from '../../ui/words';
 import city from '../city/City.module.css';
+import { lead, nothing } from '../shared/Finder';
 import { AsMapOrList, TeamStage } from '../shared/Stage';
 import { useCan } from '../shared/session';
 import styles from './Routes.module.css';
@@ -91,7 +92,7 @@ export const Routes = () => {
 };
 
 const Hint = ({ side }: { side: Side | undefined }) => (
-  <div className={ui.state}>
+  <div className={`${ui.state} ${styles.hint}`}>
     <h2>How does one asset reach another?</h2>
     <p className={ui.lead}>
       {side === 'to' ? 'Choose where the route ends.' : 'Choose where the route starts, and then where it ends.'} petak
@@ -121,7 +122,7 @@ const Choose = ({
   const options: Option[] = items.map(({ asset, steps, reversed }) => ({
     id: asset.id,
     name: asset.name,
-    sub: `${asset.typeName}, ${asset.team?.name ?? 'No owner'}`,
+    sub: kindAndOwner(asset),
     icon: typeIcon(asset.type).path,
     end: other && (
       <span className={styles.far} data-near={typeof steps === 'number'}>
@@ -132,7 +133,8 @@ const Choose = ({
   const total = targets.data?.total ?? 0;
   const connected = targets.data?.connected ?? 0;
   const heading = () => {
-    if (settled) return total > 0 ? count(total, 'match', 'matches') : `Nothing matches “${settled}”`;
+    if (settled && total === 0) return nothing(settled);
+    if (settled) return lead(targets.data?.fit, settled) ?? count(total, 'match', 'matches');
     if (!name) return 'Any asset can be one end';
     if (connected === 0) return side === 'from' ? `Nothing reaches ${name}` : `${name} reaches nothing`;
     return side === 'from' ? `These reach ${name}` : `${name} reaches these`;
@@ -200,7 +202,7 @@ const End = ({
         <Icon path={typeIcon(shown?.type ?? 'unknown').path} size={26} weight={1.75} colour="var(--yellow)" />
         <span className={ui.grow}>
           <span className={styles.name}>{shown?.name ?? 'Looking'}</span>
-          <span className={ui.sub}>{shown && `${shown.typeName}, ${shown.team?.name ?? 'No owner'}`}</span>
+          <span className={ui.sub}>{shown && kindAndOwner(shown)}</span>
         </span>
         <span className={styles.change}>Change</span>
       </button>
@@ -224,7 +226,8 @@ export const meaning = (found: Found): string => {
       ? 'There is one route. '
       : `There are ${many} routes${found.total > 3 || found.moreThan ? ', and these are the three shortest' : ''}. `;
   const direct = found.routes[0]?.length === 2;
-  const shared = found.sharedGroups.map((group) => group.name);
+  // A workload and the Service in front of it often have the same name. Nobody needs to read it twice.
+  const shared = [...new Set(found.sharedGroups.map((group) => group.name))];
   if (found.total === 1 && !found.moreThan) {
     return (
       turned +
@@ -233,7 +236,7 @@ export const meaning = (found: Found): string => {
     );
   }
   if (shared.length > 0)
-    return `${turned}${routes}All of them pass through ${few(shared, 3)}, so a failure there cuts every one.`;
+    return `${turned}${routes}All of them pass through ${shared.length > 4 ? few(shared, 3) : and(shared)}, so a failure there cuts every one.`;
   return `${turned}${routes}They share nothing in between, so one can fail without touching the other. They may still do different jobs, so don’t read this as a backup.`;
 };
 
@@ -342,17 +345,42 @@ const NameFlow = ({ found }: { found: Found }) => {
   );
 };
 
+/** The map of these routes. It lights up from the start to the end, in the order in which a request passes. */
+const alongRoutes = (found: Found) => {
+  const steps = new Map<string, number>();
+  for (const route of found.routes)
+    route.forEach((id, step) => {
+      if (step < (steps.get(id) ?? Number.POSITIVE_INFINITY)) steps.set(id, step);
+    });
+  const buildings = found.buildings.map((one) => ({ ...one, distance: steps.get(one.id) ?? null }));
+  return { ...found, buildings, along: true };
+};
+
+type Named = Schemas['GroupName'];
+
+/** The name, and what it is when both ends of a step have the same one: "payment, Kubernetes service". */
+const Part = ({ of, other, types }: { of: Named; other: Named; types: ReadonlyMap<string, string> }) => (
+  <>
+    {of.name}
+    {of.name === other.name && <span className={ui.sub}>{types.get(of.id)}</span>}
+  </>
+);
+
 const Drawing = ({ found }: { found: Found }) => {
   const navigate = useNavigate();
+  const types = useMemo(() => new Map(found.buildings.map(({ id, typeName }) => [id, typeName])), [found]);
   const [list, setList] = useState(false);
+  const map = useMemo(() => alongRoutes(found), [found]);
   return (
     <>
       {!list && (
         <div className={styles.map}>
           {found.buildings.length > 0 ? (
             <TeamStage
-              map={found}
+              map={map}
               title={`From ${found.from.name} to ${found.to.name}`}
+              depth={2}
+              corner="left"
               onPick={(building) =>
                 void navigate({
                   to: '/teams/$team',
@@ -390,8 +418,12 @@ const Drawing = ({ found }: { found: Found }) => {
             <tbody>
               {found.steps.map((step) => (
                 <tr key={`${step.from.id} ${step.to.id}`} className={styles.step}>
-                  <th scope="row">{step.from.name}</th>
-                  <td className={styles.target}>{step.to.name}</td>
+                  <th scope="row">
+                    <Part of={step.from} other={step.to} types={types} />
+                  </th>
+                  <td className={styles.target}>
+                    <Part of={step.to} other={step.from} types={types} />
+                  </td>
                   <td>
                     {[...new Set(step.proof.map((proof) => proof.over).filter(Boolean))].join(', ') || (
                       <span className={ui.muted}>Unknown</span>

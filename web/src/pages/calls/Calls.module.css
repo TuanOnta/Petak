@@ -1,0 +1,165 @@
+.known {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-weight: 700;
+}
+
+.known em {
+  color: var(--yellow);
+  font-style: normal;
+}
+
+.meter {
+  display: block;
+  height: 10px;
+  border-radius: 5px;
+  background: var(--mid);
+  overflow: hidden;
+}
+
+.meter span {
+  display: block;
+  height: 100%;
+  border-radius: 5px;
+  background: var(--yellow);
+  transform-origin: left;
+  transition: transform 260ms var(--quick);
+}
+
+.all {
+  align-self: flex-start;
+}
+
+/* An answer can be long. What it is about stands at its top. */
+.table tbody :is(th, td) {
+  vertical-align: top;
+  padding-top: 10px;
+  padding-bottom: 10px;
+}
+
+.table tbody td:nth-child(2) {
+  line-height: 48px;
+}
+
+.answer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+}
+
+.answer > :is(.clues, .choose, p) {
+  flex-basis: 100%;
+}
+
+.said {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  font-weight: 700;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chips li {
+  display: flex;
+  align-items: center;
+  min-height: 34px;
+  padding-left: 12px;
+  border-radius: 17px;
+  background: var(--sheet-hover);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+  transition:
+    opacity 160ms ease,
+    transform 200ms var(--quick);
+}
+
+@starting-style {
+  .chips li {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}
+
+.chips button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 17px;
+}
+
+.chips button:hover {
+  background: var(--outline);
+}
+
+.clues {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.clues li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+}
+
+.clues li > :last-child {
+  flex-basis: 100%;
+}
+
+.clues button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 12px 0 8px;
+  border: 2px dashed var(--outline);
+  border-radius: 17px;
+  color: var(--ground);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+  transition:
+    background-color 140ms ease,
+    transform 140ms var(--quick);
+}
+
+.clues button:hover {
+  background: var(--sheet-hover);
+}
+
+.clues button:active {
+  transform: scale(0.97);
+}
+
+.actions {
+  display: flex;
+  gap: 6px;
+}
+
+.actions button {
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 17px;
+}
+
+.choose {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+:global(:root[data-by="keyboard"]) :is(.chips li, .meter span) {
+  transition: none;
+}

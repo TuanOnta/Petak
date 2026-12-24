@@ -44,6 +44,8 @@ pub struct District {
 pub struct CityLine {
     pub from: Place,
     pub to: Place,
+    /// `to` needs something of `from` too. One line stands for both directions.
+    pub both: bool,
     /// `None` until someone has made a flow.
     pub flow: Option<FlowIx>,
     pub edges: u32,
@@ -145,8 +147,15 @@ impl Graph {
             }
             let (one, other) = (*from.min(to), *from.max(to));
             let mut add = |flow, edges| {
-                lines.entry((flow, one, other)).or_insert(CityLine { from: *from, to: *to, flow, edges: 0 }).edges +=
-                    edges;
+                let line = lines.entry((flow, one, other)).or_insert(CityLine {
+                    from: *from,
+                    to: *to,
+                    both: false,
+                    flow,
+                    edges: 0,
+                });
+                line.edges += edges;
+                line.both |= line.from != *from;
             };
             if self.flows().len() == 0 {
                 add(None, link.edges.len() as u32);

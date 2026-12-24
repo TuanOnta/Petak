@@ -85,6 +85,36 @@ pub fn listed(names: &[&str]) -> String {
     }
 }
 
+/// "a, b, and 4 more".
+pub fn few(names: &[&str], most: usize) -> String {
+    match names.get(..most) {
+        Some(some) if names.len() > most + 1 => {
+            format!("{}, and {} more", some.join(", "), thousands((names.len() - most) as u64))
+        }
+        Some(_) | None => listed(names),
+    }
+}
+
+/// "a server", "an Ingress", or "an HTTPRoute".
+pub fn article(thing: &str) -> String {
+    let mut letters = thing.chars();
+    let (first, second) = (letters.next().unwrap_or_default(), letters.next().unwrap_or_default());
+    // These letters are spoken like "aitch".
+    let is_spelled = first.is_uppercase() && second.is_uppercase() && "FHLMNRSX".contains(first);
+    let an = is_spelled || "aeiou".contains(first.to_ascii_lowercase());
+    format!("{} {thing}", if an { "an" } else { "a" })
+}
+
+/// "a", "a or b", or "a, b, or c".
+pub fn one_of(names: &[&str]) -> String {
+    match names {
+        [some @ .., last] if !some.is_empty() => {
+            format!("{}{} or {last}", some.join(", "), if some.len() > 1 { "," } else { "" })
+        }
+        _ => listed(names),
+    }
+}
+
 /// A team name made from a namespace or a label: "internal-tools" becomes "Internal tools".
 pub fn title(text: &str) -> String {
     let words = text.replace(['-', '_', '.'], " ");
@@ -145,5 +175,12 @@ mod tests {
         }
         assert_eq!(title("internal-tools"), "Internal tools");
         assert_eq!(listed(&["a", "b", "c"]), "a, b, and c");
+        assert_eq!(few(&["a", "b", "c", "d"], 2), "a, b, and 2 more");
+        assert_eq!(few(&["a", "b", "c"], 2), "a, b, and c");
+        assert_eq!(
+            ["server", "Ingress", "HTTPRoute", "DNS zone"].map(article),
+            ["a server", "an Ingress", "an HTTPRoute", "a DNS zone"]
+        );
+        assert_eq!([one_of(&["a"]), one_of(&["a", "b"]), one_of(&["a", "b", "c"])], ["a", "a or b", "a, b, or c"]);
     }
 }

@@ -39,6 +39,8 @@ fn objects() -> Objects {
         http_routes: of(items, "HTTPRoute"),
         claims: of(items, "PersistentVolumeClaim"),
         nodes: of(items, "Node"),
+        policies: of(items, "NetworkPolicy"),
+        namespaces: of(items, "Namespace"),
         refused: Default::default(),
     }
 }
@@ -76,6 +78,23 @@ fn pods_belong_to_the_top_of_their_owner_chain() {
         assert!(!ids.iter().any(|id| id.contains(hidden)), "{hidden} is stored");
     }
     assert!(!ids.contains(&"batch/Job/payments/nightly-report-2911"));
+    // One Job still has work to do, and the other one is over.
+    assert!(ids.contains(&"batch/Job/payments/migrate-ledger"));
+    assert!(!ids.contains(&"batch/Job/payments/migrate-cards"));
+}
+
+#[test]
+fn the_claims_of_a_stateful_set_are_one_thing() {
+    let snapshot = snapshot(&objects());
+    let claim = |name: &str| asset(&snapshot, &format!("core/PersistentVolumeClaim/payments/{name}"));
+    let all = "core/PersistentVolumeClaims/payments/data-pg-transactions";
+    for one in ["data-pg-transactions-0", "data-pg-transactions-1"] {
+        assert_eq!(claim(one).parent.as_deref(), Some(all));
+    }
+    assert_eq!(
+        (asset(&snapshot, all).name.as_str(), claim("not-mounted").parent.as_deref()),
+        ("data-pg-transactions", None)
+    );
 }
 
 #[test]
@@ -149,4 +168,30 @@ fn an_unreadable_node_leaves_the_pods_alone() {
         asset(&snapshot, "core/Pod/payments/payment-7d9f-3gv71").parent.as_deref(),
         Some("apps/Deployment/payments/payment")
     );
+}
+
+/// A rollout makes a ReplicaSet and its pods at the same moment, and petak reads the two separately.
+#[test]
+fn a_pod_that_arrives_before_its_owner_is_left_out_until_then() {
+    let early = snapshot(&Objects { replica_sets: Vec::new(), jobs: Vec::new(), ..objects() });
+    let ids: Vec<&str> = early.assets.iter().map(|asset| asset.external_id.as_str()).collect();
+    for guess in
+        ["apps/ReplicaSet/", "batch/Job/", "core/Pod/payments/payment-7d9f", "core/Pod/payments/nightly-report"]
+    {
+        assert!(!ids.iter().any(|id| id.starts_with(guess)), "{guess} is only a guess");
+    }
+    // The workloads themselves are known, and so is every pod that names one directly.
+    assert!(ids.contains(&"apps/Deployment/payments/payment"));
+    assert!(ids.contains(&"core/Pod/payments/pg-transactions-0"));
+}
+
+#[test]
+fn without_deployments_their_pods_still_find_them() {
+    let refused = ["Deployments".to_owned()].into();
+    let snapshot = snapshot(&Objects { deployments: Vec::new(), refused, ..objects() });
+    assert!(!snapshot.complete);
+    // The ReplicaSet says who owns it, so this is known and not guessed.
+    let parent = asset(&snapshot, "core/Pod/payments/payment-7d9f-3gv71").parent.as_deref();
+    assert_eq!(parent, Some("apps/Deployment/payments/payment"));
+    assert_eq!(asset(&snapshot, "apps/Deployment/payments/payment").asset_type, "deployment");
 }

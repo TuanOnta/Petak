@@ -1,9 +1,12 @@
 //! PostgreSQL: migrations and every SQL query.
 
 mod assets;
+mod bots;
+mod calls;
 mod edges;
 mod graph;
 mod home;
+mod notes;
 mod owners;
 mod people;
 mod sources;
@@ -18,10 +21,13 @@ use sqlx::{
 use time::OffsetDateTime;
 
 pub use assets::{AssetRow, Found, MemberFilter, MemberPage, MemberRow};
-pub use edges::{EdgeRow, FlowRow, NewFlow};
+pub use bots::BotRow;
+pub use calls::ClueRow;
+pub use edges::{EdgeRow, FlowRow, NewEdge, NewFlow};
 pub use graph::{Loaded, Pulse};
-pub use home::ChangeRow;
-pub use owners::{Assignment, NewRule, RuleRow, SubjectRow, TeamRow};
+pub use home::{ChangeFilter, ChangeRow};
+pub use notes::NoteRow;
+pub use owners::{Assignment, NewRule, Reach, RuleRow, SubjectRow, TeamRow};
 pub use people::{AuditRow, Session, UserRow};
 pub use sources::{SourceKind, SourceRow, SyncRunRow, SyncStatus};
 pub use sync::Outcome;

@@ -9,6 +9,7 @@ use serde::Deserialize;
 struct Entry {
     id: String,
     name: String,
+    group: String,
     building: Option<String>,
     kubernetes_kind: Option<String>,
 }
@@ -27,6 +28,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
     let technologies = read(&icons.join("technologies.json"))?;
     list(&mut code, "Technology", "One entry of the technology icon list.", &technologies)?;
+    groups(&mut code, &technologies)?;
 
     fs::write(out, code)?;
     Ok(())
@@ -96,6 +98,18 @@ fn shapes(code: &mut String, entries: &[Entry]) -> Result<(), Box<dyn Error>> {
     for entry in entries {
         let shape = entry.building.as_deref().ok_or_else(|| format!("{} has no building", entry.id))?;
         writeln!(code, "            KnownType::{} => Shape::{},", variant(&entry.id), variant(shape))?;
+    }
+    writeln!(code, "        }}\n    }}\n}}\n")?;
+    Ok(())
+}
+
+fn groups(code: &mut String, entries: &[Entry]) -> Result<(), Box<dyn Error>> {
+    writeln!(
+        code,
+        "impl Technology {{\n    /// The part of the icon list it is in, such as `data`.\n    pub const fn group(self) -> &'static str {{\n        match self {{"
+    )?;
+    for entry in entries {
+        writeln!(code, "            Technology::{} => {:?},", variant(&entry.id), entry.group)?;
     }
     writeln!(code, "        }}\n    }}\n}}\n")?;
     Ok(())

@@ -10,7 +10,10 @@ expression: snapshot
       "type": "daemonset",
       "technology": "loki",
       "name": "node-logs",
-      "namespace": "logging"
+      "namespace": "logging",
+      "details": {
+        "wanted": "any"
+      }
     },
     {
       "externalId": "apps/Deployment/payments/payment",
@@ -19,7 +22,12 @@ expression: snapshot
       "namespace": "payments",
       "labels": {
         "app.kubernetes.io/part-of": "checkout",
+        "namespace/example.com/cost-center": "7",
+        "namespace/team": "payment",
         "team": "payment"
+      },
+      "details": {
+        "wanted": "2"
       }
     },
     {
@@ -27,26 +35,54 @@ expression: snapshot
       "type": "statefulset",
       "technology": "postgresql",
       "name": "pg-transactions",
-      "namespace": "payments"
+      "namespace": "payments",
+      "labels": {
+        "namespace/example.com/cost-center": "7",
+        "namespace/team": "payment"
+      },
+      "details": {
+        "wanted": "1"
+      }
     },
     {
       "externalId": "argoproj.io/Rollout/payments/canary",
       "type": "Rollout",
       "technology": "nginx",
       "name": "canary",
-      "namespace": "payments"
+      "namespace": "payments",
+      "labels": {
+        "namespace/example.com/cost-center": "7",
+        "namespace/team": "payment"
+      },
+      "details": {
+        "wanted": "any"
+      }
     },
     {
       "externalId": "batch/CronJob/payments/nightly-report",
       "type": "cronjob",
       "name": "nightly-report",
-      "namespace": "payments"
+      "namespace": "payments",
+      "labels": {
+        "namespace/example.com/cost-center": "7",
+        "namespace/team": "payment"
+      },
+      "details": {
+        "wanted": "any"
+      }
     },
     {
       "externalId": "batch/Job/payments/migrate-ledger",
       "type": "job",
       "name": "migrate-ledger",
-      "namespace": "payments"
+      "namespace": "payments",
+      "labels": {
+        "namespace/example.com/cost-center": "7",
+        "namespace/team": "payment"
+      },
+      "details": {
+        "wanted": "any"
+      }
     },
     {
       "externalId": "core/LoadBalancer/payments/web-public",
@@ -54,13 +90,21 @@ expression: snapshot
       "name": "web-public",
       "namespace": "payments",
       "labels": {
-        "app": "web-public"
+        "app": "web-public",
+        "namespace/example.com/cost-center": "7",
+        "namespace/team": "payment"
+      },
+      "details": {
+        "addresses": "203.0.113.9, lb.example"
       }
     },
     {
       "externalId": "core/Node/-/node-01",
       "type": "kubernetes-node",
-      "name": "node-01"
+      "name": "node-01",
+      "details": {
+        "addresses": "192.0.2.17, node-01.internal.example"
+      }
     },
     {
       "externalId": "core/Node/-/node-02",
@@ -69,15 +113,37 @@ expression: snapshot
     },
     {
       "externalId": "core/PersistentVolumeClaim/payments/data-pg-transactions-0",
+      "parent": "core/PersistentVolumeClaims/payments/data-pg-transactions",
       "type": "persistent-volume-claim",
       "name": "data-pg-transactions-0",
+      "namespace": "payments"
+    },
+    {
+      "externalId": "core/PersistentVolumeClaim/payments/data-pg-transactions-1",
+      "parent": "core/PersistentVolumeClaims/payments/data-pg-transactions",
+      "type": "persistent-volume-claim",
+      "name": "data-pg-transactions-1",
       "namespace": "payments"
     },
     {
       "externalId": "core/PersistentVolumeClaim/payments/not-mounted",
       "type": "persistent-volume-claim",
       "name": "not-mounted",
-      "namespace": "payments"
+      "namespace": "payments",
+      "labels": {
+        "namespace/example.com/cost-center": "7",
+        "namespace/team": "payment"
+      }
+    },
+    {
+      "externalId": "core/PersistentVolumeClaims/payments/data-pg-transactions",
+      "type": "persistent-volume-claim",
+      "name": "data-pg-transactions",
+      "namespace": "payments",
+      "labels": {
+        "namespace/example.com/cost-center": "7",
+        "namespace/team": "payment"
+      }
     },
     {
       "externalId": "core/Pod/kube-system/kube-apiserver-node-01",
@@ -105,6 +171,8 @@ expression: snapshot
       "name": "debug-shell",
       "namespace": "payments",
       "labels": {
+        "namespace/example.com/cost-center": "7",
+        "namespace/team": "payment",
         "owner": "ana"
       }
     },
@@ -142,7 +210,12 @@ expression: snapshot
       "name": "card-network",
       "namespace": "payments",
       "labels": {
-        "app": "card-network"
+        "app": "card-network",
+        "namespace/example.com/cost-center": "7",
+        "namespace/team": "payment"
+      },
+      "details": {
+        "addresses": "api.cards.example"
       }
     },
     {
@@ -151,7 +224,9 @@ expression: snapshot
       "name": "everything",
       "namespace": "payments",
       "labels": {
-        "app": "everything"
+        "app": "everything",
+        "namespace/example.com/cost-center": "7",
+        "namespace/team": "payment"
       }
     },
     {
@@ -160,7 +235,12 @@ expression: snapshot
       "name": "payment-api",
       "namespace": "payments",
       "labels": {
-        "app": "payment-api"
+        "app": "payment-api",
+        "namespace/example.com/cost-center": "7",
+        "namespace/team": "payment"
+      },
+      "details": {
+        "addresses": "198.51.100.7"
       }
     },
     {
@@ -169,7 +249,9 @@ expression: snapshot
       "name": "selects-nothing",
       "namespace": "payments",
       "labels": {
-        "app": "selects-nothing"
+        "app": "selects-nothing",
+        "namespace/example.com/cost-center": "7",
+        "namespace/team": "payment"
       }
     },
     {
@@ -178,7 +260,12 @@ expression: snapshot
       "name": "web-public",
       "namespace": "payments",
       "labels": {
-        "app": "web-public"
+        "app": "web-public",
+        "namespace/example.com/cost-center": "7",
+        "namespace/team": "payment"
+      },
+      "details": {
+        "addresses": "198.51.100.8"
       }
     },
     {
@@ -191,13 +278,27 @@ expression: snapshot
       "externalId": "gateway.networking.k8s.io/HTTPRoute/payments/pay-route",
       "type": "http-route",
       "name": "pay-route",
-      "namespace": "payments"
+      "namespace": "payments",
+      "labels": {
+        "namespace/example.com/cost-center": "7",
+        "namespace/team": "payment"
+      },
+      "details": {
+        "addresses": "pay.example, *.pay.example"
+      }
     },
     {
       "externalId": "networking.k8s.io/Ingress/payments/ing-checkout",
       "type": "ingress",
       "name": "ing-checkout",
-      "namespace": "payments"
+      "namespace": "payments",
+      "labels": {
+        "namespace/example.com/cost-center": "7",
+        "namespace/team": "payment"
+      },
+      "details": {
+        "addresses": "pay.example"
+      }
     }
   ],
   "edges": [

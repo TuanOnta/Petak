@@ -43,6 +43,15 @@ fn kind(text: &str) -> Result<EdgeKind> {
     EdgeKind::from_id(text).ok_or_else(|| StoreError::Unreadable(format!("a connection of the kind {text}")))
 }
 
+/// A connection that a person adds.
+#[derive(Clone, Debug)]
+pub struct NewEdge {
+    pub from: AssetId,
+    pub to: AssetId,
+    pub kind: EdgeKind,
+    pub evidence: Evidence,
+}
+
 impl Store {
     /// How we know about these edges.
     pub async fn edges(&self, ids: &[EdgeId]) -> Result<Vec<EdgeRow>> {
@@ -71,34 +80,34 @@ impl Store {
         .collect()
     }
 
-    /// Adds a connection between two groups. The same one twice is `Taken`.
-    pub async fn add_edge(
-        &self,
-        from: AssetId,
-        to: AssetId,
-        edge_kind: EdgeKind,
-        evidence: &Evidence,
-        actor: Actor,
-        now: OffsetDateTime,
-    ) -> Result<EdgeId> {
+    /// Adds connections between groups. Either all of them are added, or none is. The same one twice is `Taken`.
+    pub async fn add_edges(&self, edges: &[NewEdge], actor: Actor, now: OffsetDateTime) -> Result<Vec<EdgeId>> {
         let mut tx = self.begin().await?;
-        let names = names(&mut tx, from, to).await?;
-        let id = sqlx::query_scalar!(
-            "INSERT INTO edges (from_id, to_id, kind, evidence, last_seen_at) VALUES ($1, $2, $3, $4, $5) RETURNING id",
-            from.0,
-            to.0,
-            edge_kind.id(),
-            json!(evidence),
-            now
-        )
-        .fetch_one(&mut *tx)
-        .await?;
-        write_edge_changes(&mut tx, &[EdgeChange { from, to, kind: edge_kind, added: true }], now).await?;
-        let after = json!({ "from": names.0, "to": names.1, "kind": edge_kind.id() });
-        audit(&mut tx, actor, "connection_added", &id.to_string(), None, Some(after), now).await?;
+        let mut added = Vec::with_capacity(edges.len());
+        for NewEdge { from, to, kind, evidence } in edges {
+            let names = names(&mut tx, *from, *to).await?;
+            let id = sqlx::query_scalar!(
+                "INSERT INTO edges (from_id, to_id, kind, evidence, last_seen_at) VALUES ($1, $2, $3, $4, $5) RETURNING id",
+                from.0,
+                to.0,
+                kind.id(),
+                json!(evidence),
+                now
+            )
+            .fetch_one(&mut *tx)
+            .await?;
+            let after = json!({ "from": names.0, "to": names.1, "kind": kind.id() });
+            audit(&mut tx, actor, "connection_added", &id.to_string(), None, Some(after), now).await?;
+            added.push(id.into());
+        }
+        let changes: Vec<EdgeChange> = edges
+            .iter()
+            .map(|edge| EdgeChange { from: edge.from, to: edge.to, kind: edge.kind, added: true })
+            .collect();
+        write_edge_changes(&mut tx, &changes, now).await?;
         raise_version(&mut tx).await?;
         tx.commit().await?;
-        Ok(id.into())
+        Ok(added)
     }
 
     /// Removes a connection that a person added. The others belong to their source.

@@ -94,6 +94,25 @@ describe('labels', () => {
     expect(large).toMatchObject({ name: '136 deployments in Accounts', count: '×2,252' });
   });
 
+  it('always say where it is when another one has the same name', () => {
+    const crowd = Array.from({ length: 24 }, (_, i) => ({
+      id: `${i}`,
+      x: 100 + (i % 6) * 25,
+      y: 100 + Math.floor(i / 6) * 9,
+      name: 'checkout-postgresql',
+      place: i % 2 ? 'Staging' : 'shop, Production EU West',
+      count: `×${i}00`,
+    }));
+    const labels = placeLabels(crowd, labelStyle(0.5), estimate);
+    expect([...new Set(labels.map((label) => label.place))].sort()).toEqual(['Staging', 'shop, Pro…U West']);
+    const plain = placeLabels(
+      [{ ...crowd[0], id: 'a', x: 0, y: 0, name: 'a', place: undefined, count: '' }],
+      labelStyle(1),
+      estimate,
+    );
+    expect(plain[0]?.place).toBe('');
+  });
+
   it('keep the start and the end of a long name', () => {
     expect(shorten('payment', 10)).toBe('payment');
     expect(shorten('payments-order-price-api', 12)).toBe('payment…-api');

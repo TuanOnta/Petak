@@ -28,9 +28,16 @@ database:
 [parallel]
 dev: dev-api dev-web
 
+# Without a shell in between, because watchexec hands the command over in pieces when SHELL is set on Windows
 [private]
 dev-api:
-    watchexec --restart --watch server/crates --watch web/src/icons --exts rs,sql,json,toml,yaml -- cargo run --manifest-path server/Cargo.toml --package petak-api -- serve
+    watchexec --shell=none --restart --watch server/crates --watch web/src/icons --exts rs,sql,json,toml,yaml -- just dev-serve
+
+# The queries are checked against the database while they compile, so new migrations have to be in it before that
+[private]
+dev-serve:
+    cd server && cargo sqlx migrate run --source crates/petak-store/migrations
+    cargo run --manifest-path server/Cargo.toml --package petak-api -- serve
 
 [private]
 dev-web:
@@ -77,7 +84,7 @@ api:
     cargo run --quiet --manifest-path server/Cargo.toml --package petak-api -- openapi > openapi.json
     pnpm --dir web run api
 
-# Load data: `just seed demo`, or `just seed big` for 200,000 assets
+# Load data: `just seed demo`, `just seed shop` for a cluster that nobody has described yet, or `just seed big`
 seed what:
     cargo run --quiet --release --manifest-path server/Cargo.toml --package petak-api -- seed {{ what }}
 

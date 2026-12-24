@@ -6,11 +6,12 @@ use anyhow::{Context, bail};
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use petak_api::{
     app::{App, Settings, now},
+    ask::{self, ImpactArgs},
     auth::{self, Role},
     collect::{self, CollectArgs},
     import::{self, ImportArgs},
     routes::checked_email,
-    seed, server,
+    seed, server, shop,
 };
 use petak_store::{Actor, Store, StoreError};
 use tokio::net::TcpListener;
@@ -35,6 +36,13 @@ enum Command {
         database: Database,
         #[command(flatten)]
         args: ImportArgs,
+    },
+    /// Say who is affected when something fails, whom to call, and what changed before that
+    Impact {
+        #[command(flatten)]
+        database: Database,
+        #[command(flatten)]
+        args: ImpactArgs,
     },
     /// Load demo or generated data into an empty database
     Seed {
@@ -71,8 +79,13 @@ struct Database {
 }
 
 impl Database {
+    /// Only to read. A question must not change the tables under a server that is running.
+    async fn connect(&self) -> anyhow::Result<Store> {
+        Store::connect(&self.database_url).await.context("cannot connect to the database")
+    }
+
     async fn open(&self) -> anyhow::Result<Store> {
-        let store = Store::connect(&self.database_url).await.context("cannot connect to the database")?;
+        let store = self.connect().await?;
         store.migrate().await.context("cannot bring the database up to date")?;
         Ok(store)
     }
@@ -100,6 +113,8 @@ struct ServeArgs {
 enum Seed {
     /// A small invented company
     Demo,
+    /// A small invented cluster, as a collector sends it. Nobody has said yet what its applications call
+    Shop,
     /// A very large invented company
     Big,
 }
@@ -131,10 +146,15 @@ async fn main() -> anyhow::Result<()> {
             collect::run(args).await
         }
         Command::Import { database, args } => import::run(&database.open().await?, args).await,
+        Command::Impact { database, args } => {
+            println!("{}", ask::impact(&database.connect().await?, &args).await?);
+            Ok(())
+        }
         Command::Seed { database, what, assets } => {
             let store = database.open().await?;
             match what {
                 Seed::Demo => seed::demo(&store).await,
+                Seed::Shop => shop::load(&store).await,
                 Seed::Big => seed::big(&store, assets).await.map(|_| ()),
             }
         }

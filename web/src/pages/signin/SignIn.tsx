@@ -4,6 +4,7 @@ import { answer, api } from '../../api/client';
 import { changePerson } from '../../api/queries';
 import { Mistake, ui, useTitle } from '../../ui/parts';
 import styles from './SignIn.module.css';
+import { Toy } from './Toy';
 
 /** Shown in place of every page until someone is signed in. The address stays, so they end up where they wanted. */
 export const SignIn = ({ hasAccounts }: { hasAccounts: boolean }) => {
@@ -20,6 +21,7 @@ export const SignIn = ({ hasAccounts }: { hasAccounts: boolean }) => {
       <div className={styles.words}>
         <p className={styles.brand}>petak</p>
         <h1 className={styles.title}>See what you run, who owns it, and what is affected when it fails.</h1>
+        <Toy />
       </div>
       {hasAccounts ? (
         <form

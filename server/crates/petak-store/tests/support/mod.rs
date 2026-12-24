@@ -22,7 +22,7 @@ struct Server {
 
 impl Server {
     fn start() -> Self {
-        let container = GenericImage::new("postgres", "18-alpine")
+        let container = GenericImage::new("postgres", "18")
             .with_wait_for(WaitFor::message_on_stderr("listening on IPv4 address \"0.0.0.0\", port 5432"))
             .with_env_var("POSTGRES_PASSWORD", "petak")
             // Nothing here has to survive, so it does not wait for the disk.
@@ -54,6 +54,7 @@ fn server() -> Arc<Server> {
     server
 }
 
+#[derive(Clone)]
 pub struct Database {
     pub store: Store,
     pub url: String,
@@ -116,5 +117,5 @@ pub fn edge(from: &str, to: &str, kind: EdgeKind) -> SnapshotEdge {
 }
 
 pub fn snapshot(assets: Vec<SnapshotAsset>, edges: Vec<SnapshotEdge>) -> Snapshot {
-    Snapshot { complete: true, assets, edges, problems: Vec::new() }
+    Snapshot { complete: true, assets, edges, ..Snapshot::default() }
 }

@@ -20,19 +20,21 @@ struct Given {
 }
 
 fn team(number: u128, name: &str) -> TeamInput {
-    TeamInput { id: TeamId(Uuid::from_u128(number)), name: name.to_owned(), channel: None, city_slot: None }
+    TeamInput { id: TeamId(Uuid::from_u128(number)), name: name.to_owned(), channel: None, link: None, city_slot: None }
 }
 
 /// Every group calls the one after it.
 fn graph(groups: &[Given]) -> Graph {
     let id = |number: usize| AssetId(Uuid::from_u128(1000 + number as u128));
     Graph::build(GraphInput {
+        sources: Vec::new(),
         teams: vec![team(1, "Platform"), team(2, "Merchant")],
         flows: Vec::new(),
         groups: groups
             .iter()
             .enumerate()
             .map(|(number, group)| GroupInput {
+                source: petak_core::ids::SourceId(uuid::Uuid::nil()),
                 id: id(number),
                 name: format!("group-{number:03}"),
                 asset_type: AssetType::from_text(group.kind),
@@ -44,6 +46,9 @@ fn graph(groups: &[Given]) -> Graph {
                 missing_since: None,
                 apps: Vec::new(),
                 part_of: group.app.map(str::to_owned),
+                calls_known: false,
+                addresses: Vec::new(),
+                wanted: petak_core::snapshot::Wanted::Unknown,
             })
             .collect(),
         edges: (1..groups.len())
@@ -103,10 +108,13 @@ fn own_groups_are_combined_by_application_and_then_by_namespace() {
     };
     let pair = |a: &str, b: &str| (a.to_owned(), b.to_owned());
     // Several types together are only called groups.
-    assert_eq!(both(Part::Application("shop".into()), 0..26), pair("26 groups in shop", "26 in shop"));
-    assert_eq!(both(Part::Namespace("tools".into()), 26..46), pair("20 deployments in tools", "20 in tools"));
-    assert_eq!(both(Part::Loose, 46..61), pair("15 nodes", "15 nodes"));
-    assert_eq!(both(Part::Loose, 46..63), pair("17 groups without an app", "17 groups without an app"));
+    let source = None;
+    let shop = Part::Application { name: "shop".into(), source };
+    let tools = Part::Namespace { name: "tools".into(), source };
+    assert_eq!(both(shop, 0..26), pair("26 groups in shop", "26 in shop"));
+    assert_eq!(both(tools, 26..46), pair("20 deployments in tools", "20 in tools"));
+    assert_eq!(both(Part::Loose { source }, 46..61), pair("15 nodes", "15 nodes"));
+    assert_eq!(both(Part::Loose { source }, 46..63), pair("17 groups without an app", "17 groups without an app"));
     assert_eq!(both(Part::Rest, 0..63), pair("Everything else", "Everything else"));
 
     let view = graph.view(Some(platform), None, None, &[]);
@@ -130,12 +138,12 @@ fn shown<'a>(view: &'a View<'a>, weight: impl Fn(&Line<'_>) -> Weight) -> Vec<&'
 #[test]
 fn a_view_without_combined_buildings_or_with_few_lines_draws_all_of_them() {
     assert_eq!(shown(&all_pairs(40, None), |_| Weight::default()).len(), 780);
-    assert_eq!(shown(&all_pairs(13, Some(Part::Loose)), |_| Weight::default()).len(), 78);
+    assert_eq!(shown(&all_pairs(13, Some(Part::Rest)), |_| Weight::default()).len(), 78);
 }
 
 #[test]
 fn a_crowded_view_draws_the_lines_that_matter_most() {
-    let view = all_pairs(40, Some(Part::Loose));
+    let view = all_pairs(40, Some(Part::Rest));
     let selected = 7;
     let weight = |line: &Line<'_>| Weight {
         selected: line.from == selected || line.to == selected,

@@ -6,9 +6,12 @@ use petak_core::{
     types::AssetType,
 };
 use petak_store::Pulse;
+use reqwest::Url;
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
 use utoipa::ToSchema;
+
+use crate::error::ApiError;
 
 /// The most items on one page of a list.
 pub const MOST: u32 = 200;
@@ -22,6 +25,8 @@ pub struct TeamRef {
     pub name: String,
     /// Where to reach the team, such as `#team-payment`.
     pub channel: Option<String>,
+    /// Where a click on that leads.
+    pub link: Option<String>,
 }
 
 /// What one member of a group is called.
@@ -44,6 +49,9 @@ pub struct GroupRef {
     pub type_name: String,
     /// An ID from the technology list, when it is known.
     pub technology: Option<String>,
+    pub namespace: Option<String>,
+    /// Where it is, when others have the same name: its namespace, its source, or both.
+    pub within: Option<String>,
     /// `None` means no owner.
     pub team: Option<TeamRef>,
     /// How many assets it stands for. Zero when it is missing.
@@ -114,6 +122,7 @@ pub fn team_ref(graph: &Graph, team: Option<TeamIx>) -> Option<TeamRef> {
         id: team.id,
         name: team.name.to_string(),
         channel: team.channel.as_deref().map(str::to_owned),
+        link: team.link.as_deref().map(str::to_owned),
     })
 }
 
@@ -129,6 +138,8 @@ pub fn group_ref(graph: &Graph, group: &Group) -> GroupRef {
         type_id: group.asset_type.id().to_owned(),
         type_name: group.asset_type.name().to_owned(),
         technology: group.technology.map(|known| known.id().to_owned()),
+        namespace: group.namespace.as_deref().map(str::to_owned),
+        within: graph.find(group.id).and_then(|ix| graph.within(ix)),
         team: team_ref(graph, group.team),
         assets: group.assets(),
         unit: unit(&group.asset_type),
@@ -169,11 +180,48 @@ pub fn page<T, U: ToSchema>(
     }
 }
 
+/// The team that a filter names: a team, `nobody` for everything without an owner, or no filter at all.
+pub fn chosen_team(graph: &Graph, team: Option<&str>) -> Result<Option<Option<TeamIx>>, ApiError> {
+    match team {
+        None | Some("") => Ok(None),
+        Some("nobody") => Ok(Some(None)),
+        Some(id) => {
+            let found = id.parse::<TeamId>().ok().and_then(|id| graph.find_team(id));
+            let gone = || ApiError::not_found("team_not_found", "This team does not exist any more.");
+            found.map(|team| Some(Some(team))).ok_or_else(gone)
+        }
+    }
+}
+
+const LONGEST_LINK: usize = 2_000;
+
+/// An address that a browser can open, in one way of writing it.
+pub fn checked_link(link: &str) -> Result<String, ApiError> {
+    let bad = |message: &str| ApiError::bad_input("bad_link", message);
+    let url = Url::parse(link)
+        .ok()
+        .filter(|url| matches!(url.scheme(), "http" | "https") && url.has_host() && link.len() <= LONGEST_LINK)
+        .ok_or_else(|| bad("Write the whole address, such as https://wiki.example/payment."))?;
+    if !url.username().is_empty() || url.password().is_some() {
+        return Err(bad("Leave the name and the password out of the address. Everyone who signs in can read it."));
+    }
+    Ok(url.into())
+}
+
 /// Text from a person: without spaces around it, and with a limit.
 pub fn cleaned(text: &str, longest: usize) -> Option<String> {
     let text = text.trim();
     let good = !text.is_empty() && text.chars().count() <= longest && !text.chars().any(char::is_control);
     good.then(|| text.to_owned())
+}
+
+#[derive(Debug, Deserialize, utoipa::IntoParams)]
+#[into_params(parameter_in = Query)]
+pub struct TeamQuery {
+    /// The ID of a team, or `nobody` for everything without an owner.
+    pub team: Option<String>,
+    pub cursor: Option<String>,
+    pub limit: Option<u32>,
 }
 
 #[derive(Debug, Deserialize, utoipa::IntoParams)]

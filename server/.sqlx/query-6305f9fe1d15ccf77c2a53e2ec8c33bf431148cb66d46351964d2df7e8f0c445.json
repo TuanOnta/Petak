@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT count(*) AS \"total!\"\n               FROM changes c\n               JOIN assets a ON a.id = c.asset_id\n               LEFT JOIN assets o ON o.id = c.other_id\n               WHERE ($1::timestamptz IS NULL OR c.at >= $1) AND ($2::uuid[] IS NULL OR c.asset_id = ANY($2))\n                 AND (a.search_name LIKE ALL($3) OR o.search_name LIKE ALL($3)) AND ($4::timestamptz IS NULL OR c.at < $4)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "total!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Timestamptz",
+        "UuidArray",
+        "TextArray",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "6305f9fe1d15ccf77c2a53e2ec8c33bf431148cb66d46351964d2df7e8f0c445"
+}

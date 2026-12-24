@@ -9,10 +9,12 @@ import styles from './Manage.module.css';
 
 const PAGES = [
   { to: '/manage/sources', name: 'Sources', about: 'Where assets come from', admin: false },
+  { to: '/manage/missing', name: 'Not seen any more', about: 'What the sources do not have', admin: false },
   { to: '/manage/rules', name: 'Team rules', about: 'How assets find their team', admin: false },
   { to: '/manage/teams', name: 'Teams', about: 'Names, and where to reach them', admin: false },
   { to: '/manage/flows', name: 'Flows', about: 'Journeys such as Checkout', admin: false },
   { to: '/manage/people', name: 'People', about: 'Who can sign in', admin: true },
+  { to: '/manage/bots', name: 'Bots', about: 'Programs that may ask petak', admin: true },
   { to: '/manage/history', name: 'History', about: 'What people changed', admin: true },
   { to: '/manage/account', name: 'Your account', about: 'Password and signing out', admin: false },
 ] as const;

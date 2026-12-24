@@ -10,8 +10,8 @@ import { typeIcon } from '../../icons';
 import { Icon } from '../../ui/Icon';
 import type { Option } from '../../ui/Picker';
 import { Failure, Loading, Mistake, ui, useAddressText, useTitle } from '../../ui/parts';
-import { Pager } from '../../ui/Table';
-import { count, number, spelled } from '../../ui/words';
+import { DownloadList, Pager } from '../../ui/Table';
+import { and, count, inside, kind, number, spelled } from '../../ui/words';
 import { OwnerPicker } from '../shared/OwnerPicker';
 import { SceneStage } from '../shared/Stage';
 import { useCan } from '../shared/session';
@@ -34,6 +34,7 @@ const ground = (items: readonly Item[], owned: ReadonlyMap<string, Team>): Scene
   lines: [],
   buildings: items.slice(0, 9).map((item, i) => {
     const { shape, path } = typeIcon(item.group.type);
+    const turn = [...owned.keys()].indexOf(item.group.id);
     return {
       id: item.group.id,
       shape,
@@ -42,7 +43,9 @@ const ground = (items: readonly Item[], owned: ReadonlyMap<string, Team>): Scene
       x: 20 + (i % 3) * 96,
       y: 20 + Math.floor(i / 3) * 96,
       height: 28 + Math.min(110, item.holdsAssets / 6),
-      tone: owned.has(item.group.id) ? NORMAL : FAILED,
+      tone: turn >= 0 ? NORMAL : FAILED,
+      // Someone to call at last. Several at once hop one after the other.
+      ...(turn >= 0 ? { hop: turn } : {}),
     };
   }),
 });
@@ -66,8 +69,10 @@ export const NoOwner = () => {
   const [picked, setPicked] = useState<ReadonlyMap<string, Team>>(new Map());
   const [owned, setOwned] = useState<ReadonlyMap<string, Team>>(new Map());
   const [open, setOpen] = useState('');
+  /** Goes up with every step to another page, because that can have the same address as the one before. */
+  const [round, setRound] = useState(0);
 
-  const key = `${q} ${all} ${cursor}`;
+  const key = `${q} ${all} ${cursor} ${round}`;
   const fresh = list.data && !list.isPlaceholderData ? list.data : undefined;
   // biome-ignore lint/correctness/useExhaustiveDependencies: a refresh in the background must not take rows away
   useEffect(() => {
@@ -80,7 +85,12 @@ export const NoOwner = () => {
     mutationFn: (choices: readonly { item: Item; team: Team | null }[]) =>
       answer(
         api.POST('/api/owners/batch', {
-          body: { items: choices.map(({ item, team }) => ({ assetId: item.group.id, teamId: team?.id ?? null })) },
+          body: {
+            // Whoever looks after an application also looks after its Service.
+            items: choices.flatMap(({ item, team }) =>
+              [item.group, ...item.with].map(({ id }) => ({ assetId: id, teamId: team?.id ?? null })),
+            ),
+          },
         }),
       ),
     onSuccess: (_, choices) => {
@@ -122,7 +132,9 @@ export const NoOwner = () => {
                   ? 'Everything on the map has someone to call.'
                   : full
                     ? 'The ones that hold up the most come first.'
-                    : `${items.length === 1 ? 'This one holds' : `These ${spelled(items.length)} hold`} up the most, so start here. Each one you assign turns from red to violet.`}
+                    : items.length === 1
+                      ? 'Choose who looks after it, and it turns from red to violet.'
+                      : `These ${spelled(items.length)} hold up the most, so start here. Each one you assign turns from red to violet.`}
               </p>
             </div>
             {editor && ready.length > 0 && (
@@ -179,16 +191,16 @@ export const NoOwner = () => {
                 <caption className="unseen">Assets without an owner</caption>
                 <thead>
                   <tr>
-                    <th scope="col" style={{ width: '28%' }}>
+                    <th scope="col" style={{ width: '31%' }}>
                       Asset
                     </th>
                     <th scope="col" style={{ width: '13%' }}>
                       Holds up
                     </th>
-                    <th scope="col" style={{ width: '23%' }}>
+                    <th scope="col" style={{ width: '21%' }}>
                       Best clue
                     </th>
-                    <th scope="col" style={{ width: '36%' }}>
+                    <th scope="col" style={{ width: '35%' }}>
                       Owner
                     </th>
                   </tr>
@@ -217,7 +229,7 @@ export const NoOwner = () => {
                 <Pager
                   first={start + 1}
                   shown={items.length}
-                  total={total}
+                  total={total + owned.size}
                   onPrevious={
                     start > 0
                       ? () =>
@@ -232,15 +244,20 @@ export const NoOwner = () => {
                       : undefined
                   }
                   onNext={
-                    list.data.next
-                      ? () =>
+                    total > start + left.length
+                      ? () => {
+                          setRound(round + 1);
+                          // What got an owner here is not in the list any more, so the rest has moved up.
                           void navigate({
                             to: '/no-owner',
-                            search: { all: 'yes', ...(q ? { q } : {}), cursor: list.data.next ?? '' },
-                          })
+                            search: { all: 'yes', ...(q ? { q } : {}), cursor: String(start + left.length) },
+                          });
+                        }
                       : undefined
                   }
-                />
+                >
+                  <DownloadList list="unowned" q={q} />
+                </Pager>
               ) : (
                 <p className={styles.shown}>
                   {owned.size > 0
@@ -287,7 +304,10 @@ const Row = ({ item, team, owned, open, editor, busy, onOpen, onPick, onAssign }
           />
           <span>
             <span className={ui.name}>{group.name}</span>
-            <span className={ui.sub}>{group.typeName}</span>
+            <span className={ui.sub}>
+              {kind(group)}
+              {item.with.length > 0 && `, with its ${and([...new Set(item.with.map((one) => inside(one.typeName)))])}`}
+            </span>
           </span>
         </span>
       </th>

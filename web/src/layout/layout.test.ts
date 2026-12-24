@@ -21,6 +21,34 @@ describe('layout', () => {
     expect([...layout(mixed).places].sort()).toEqual([...layout(input).places].sort());
   });
 
+  it('gives the same map for the same names, whatever their IDs are', () => {
+    const input = messy(5);
+    const named = (turn: (id: string) => string): LayoutInput => ({
+      districts: input.districts.map(({ id, name }) => ({ id: turn(id), name })),
+      buildings: input.buildings.map(({ id, district }) => ({ id: turn(id), district: turn(district), name: id })),
+      lines: input.lines.map(({ from, to, lanes }) => ({ from: turn(from), to: turn(to), lanes })),
+    });
+    const backwards = (id: string) => [...id].reverse().join('');
+    const [one, other] = [layout(named((id) => id)), layout(named(backwards))];
+    for (const { id } of input.buildings) expect(other.places.get(backwards(id))).toEqual(one.places.get(id));
+  });
+
+  it('puts buildings without a line in the order of their names', () => {
+    const names = ['g', 'b', 'e', 'a', 'f', 'd', 'c'];
+    const input: LayoutInput = {
+      districts: [{ id: 't', name: 'Team' }],
+      buildings: names.map((name, i) => ({ id: `${i}`, district: 't', name })),
+      lines: [{ from: '0', to: '1', lanes: [''] }],
+    };
+    const map = layout(input);
+    expect(problems(input, map)).toEqual([]);
+    const lonely = names
+      .slice(2)
+      .map((name, i) => ({ name, cell: map.cells.get(`${i + 2}`) ?? { row: 0, column: 0 } }));
+    lonely.sort((a, b) => a.cell.row - b.cell.row || a.cell.column - b.cell.column);
+    expect(lonely.map(({ name }) => name).join('')).toBe('acdef');
+  });
+
   it('copes with nothing, with one building, and with a loop', () => {
     expect(layout({ districts: [], buildings: [], lines: [] }).places.size).toBe(0);
     const one = { districts: [{ id: 't', name: 'Team' }], buildings: [{ id: 'a', district: 't' }], lines: [] };

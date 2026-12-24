@@ -9,13 +9,16 @@ use std::{
 
 use crate::{
     graph::{Graph, Group, Ix, Link, TeamIx},
-    ids::TeamId,
+    ids::{SourceId, TeamId},
     impact::{Holds, Start, Walker},
     text,
 };
 
 /// The most buildings in one view.
 pub const LIMIT: usize = 40;
+
+/// A map with fewer buildings than this says too little. Then the most important ones stay open instead.
+const FEW: usize = 10;
 
 /// The most lines on one map. Combined buildings are connected to nearly everything, and nobody can follow
 /// hundreds of lines.
@@ -25,18 +28,49 @@ pub const LINES: usize = 80;
 pub type Owner = Option<TeamIx>;
 
 /// A combined building, or the smaller view that opens when someone clicks it.
+///
+/// Two clusters often have the same namespaces. Then the source says which one is meant.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Part {
     /// Neighbours of one type in one team.
     Neighbours { team: Option<TeamId>, type_id: Box<str> },
     /// The view's own groups with this `part-of` label.
-    Application(Box<str>),
+    Application { name: Box<str>, source: Option<SourceId> },
     /// The view's own groups in this namespace that have no `part-of` label.
-    Namespace(Box<str>),
+    Namespace { name: Box<str>, source: Option<SourceId> },
     /// The view's own groups with neither.
-    Loose,
+    Loose { source: Option<SourceId> },
     /// Everything that did not fit. It opens a list, not a view.
     Rest,
+}
+
+impl Part {
+    /// What a group of the view itself belongs to, whatever its source is.
+    fn of(group: &Group) -> Self {
+        let source = None;
+        match (&group.part_of, &group.namespace) {
+            (Some(name), _) => Part::Application { name: name.clone(), source },
+            (None, Some(name)) => Part::Namespace { name: name.clone(), source },
+            (None, None) => Part::Loose { source },
+        }
+    }
+
+    const fn source(&self) -> Option<SourceId> {
+        match self {
+            Part::Application { source, .. } | Part::Namespace { source, .. } | Part::Loose { source } => *source,
+            Part::Neighbours { .. } | Part::Rest => None,
+        }
+    }
+
+    /// The same part of only this source, or of all of them.
+    fn only_in(self, source: Option<SourceId>) -> Self {
+        match self {
+            Part::Application { name, .. } => Part::Application { name, source },
+            Part::Namespace { name, .. } => Part::Namespace { name, source },
+            Part::Loose { .. } => Part::Loose { source },
+            other @ (Part::Neighbours { .. } | Part::Rest) => other,
+        }
+    }
 }
 
 impl fmt::Display for Part {
@@ -44,9 +78,12 @@ impl fmt::Display for Part {
         match self {
             Part::Neighbours { team: Some(team), type_id } => write!(f, "near:{team}:{type_id}"),
             Part::Neighbours { team: None, type_id } => write!(f, "near:none:{type_id}"),
-            Part::Application(name) => write!(f, "app:{name}"),
-            Part::Namespace(name) => write!(f, "ns:{name}"),
-            Part::Loose => f.write_str("loose"),
+            Part::Application { name, source: None } => write!(f, "app:{name}"),
+            Part::Application { name, source: Some(source) } => write!(f, "app@{source}:{name}"),
+            Part::Namespace { name, source: None } => write!(f, "ns:{name}"),
+            Part::Namespace { name, source: Some(source) } => write!(f, "ns@{source}:{name}"),
+            Part::Loose { source: None } => f.write_str("loose"),
+            Part::Loose { source: Some(source) } => write!(f, "loose@{source}"),
             Part::Rest => f.write_str("rest"),
         }
     }
@@ -60,28 +97,33 @@ impl FromStr for Part {
     type Err = NotAPart;
 
     fn from_str(text: &str) -> Result<Self, NotAPart> {
-        match text.split_once(':') {
-            Some(("near", rest)) => {
+        let (start, name) = text.split_once(':').map_or((text, None), |(start, name)| (start, Some(name)));
+        let (kind, source) = match start.split_once('@') {
+            Some((kind, id)) => (kind, Some(id.parse().map_err(|_| NotAPart)?)),
+            None => (start, None),
+        };
+        match (kind, name, source) {
+            ("near", Some(rest), None) => {
                 let (team, type_id) = rest.split_once(':').ok_or(NotAPart)?;
                 let team = if team == "none" { None } else { Some(team.parse().map_err(|_| NotAPart)?) };
                 Ok(Part::Neighbours { team, type_id: type_id.into() })
             }
-            Some(("app", name)) => Ok(Part::Application(name.into())),
-            Some(("ns", name)) => Ok(Part::Namespace(name.into())),
-            None if text == "loose" => Ok(Part::Loose),
-            None if text == "rest" => Ok(Part::Rest),
-            Some(_) | None => Err(NotAPart),
+            ("app", Some(name), source) => Ok(Part::Application { name: name.into(), source }),
+            ("ns", Some(name), source) => Ok(Part::Namespace { name: name.into(), source }),
+            ("loose", None, source) => Ok(Part::Loose { source }),
+            ("rest", None, None) => Ok(Part::Rest),
+            _ => Err(NotAPart),
         }
     }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Building {
-    /// `None` for a normal building that stands for one group.
+    /// `None` for a normal building. It stands for one group, or for one application.
     pub part: Option<Part>,
     /// The district it stands in.
     pub team: Owner,
-    /// Sorted by name.
+    /// Sorted by name. Of an application, the one that holds up the others comes first.
     pub groups: Vec<Ix>,
 }
 
@@ -114,14 +156,6 @@ pub struct Choice {
     pub most: Owner,
     /// How many affected groups the view with the most shows.
     pub most_shown: u32,
-}
-
-fn application(group: &Group) -> Part {
-    match (&group.part_of, &group.namespace) {
-        (Some(name), _) => Part::Application(name.clone()),
-        (None, Some(namespace)) => Part::Namespace(namespace.clone()),
-        (None, None) => Part::Loose,
-    }
 }
 
 /// How much a line matters. The first part that differs decides.
@@ -159,6 +193,32 @@ impl View<'_> {
     }
 }
 
+/// Sorts buildings by the part that they belong to. The ones without a part, or alone in it, go to `rest`.
+fn bundled(
+    buildings: Vec<Building>,
+    part_of: impl Fn(&Building) -> Option<Part>,
+    rest: &mut Vec<Building>,
+) -> Vec<(Part, Vec<Building>)> {
+    let mut bundles: BTreeMap<Part, Vec<Building>> = BTreeMap::new();
+    for building in buildings {
+        match part_of(&building) {
+            Some(part) => bundles.entry(part).or_default().push(building),
+            None => rest.push(building),
+        }
+    }
+    let (bundles, alone): (Vec<_>, Vec<_>) = bundles.into_iter().partition(|(_, some)| some.len() > 1);
+    rest.extend(alone.into_iter().flat_map(|(_, some)| some));
+    bundles
+}
+
+/// One building for all of these.
+fn together(part: Part, buildings: Vec<Building>) -> Option<Building> {
+    let team = buildings.first()?.team;
+    let mut groups: Vec<Ix> = buildings.into_iter().flat_map(|building| building.groups).collect();
+    groups.sort_unstable();
+    Some(Building { part: Some(part), team, groups })
+}
+
 impl Graph {
     fn owner(&self, ix: Ix) -> Owner {
         self.group(ix).and_then(|group| group.team)
@@ -180,9 +240,12 @@ impl Graph {
             Some(part @ Part::Neighbours { .. }) => self.contents_of(
                 all.near.into_iter().filter(|ix| self.neighbour_part(*ix).as_ref() == Some(part)).collect(),
             ),
-            Some(part @ (Part::Application(_) | Part::Namespace(_) | Part::Loose)) => self.contents_of(
-                all.own.into_iter().filter(|ix| self.group(*ix).map(application).as_ref() == Some(part)).collect(),
-            ),
+            Some(part @ (Part::Application { .. } | Part::Namespace { .. } | Part::Loose { .. })) => {
+                let (source, plain) = (part.source(), part.clone().only_in(None));
+                let is_inside =
+                    |group: &Group| source.is_none_or(|source| source == group.source) && Part::of(group) == plain;
+                self.contents_of(all.own.into_iter().filter(|ix| self.group(*ix).is_some_and(is_inside)).collect())
+            }
         }
     }
 
@@ -260,47 +323,60 @@ impl Graph {
     }
 
     fn fit(&self, owner: Owner, contents: &Contents, selected: Option<Ix>, holds: &[Holds]) -> Vec<Building> {
-        let single = |ix: &Ix| Building { part: None, team: self.owner(*ix), groups: vec![*ix] };
-        let mut count = contents.own.len() + contents.near.len();
-        if count <= LIMIT {
-            return self.in_order(contents.own.iter().chain(&contents.near).map(single).collect());
+        let alone = |ix: &Ix| Building { part: None, team: self.owner(*ix), groups: vec![*ix] };
+        if contents.own.len() + contents.near.len() <= LIMIT {
+            return self.in_order(contents.own.iter().chain(&contents.near).map(alone).collect());
         }
 
         // The selected asset and everything directly connected to it always stays on its own.
         let kept: BTreeSet<Ix> = selected.map(|ix| self.neighbours(ix).chain([ix]).collect()).unwrap_or_default();
-        let mut buildings: Vec<Building> = Vec::new();
-        let mut combine = |groups: &[Ix], part_of: &dyn Fn(Ix) -> Option<Part>| {
-            let mut together: BTreeMap<Part, Vec<Ix>> = BTreeMap::new();
-            for ix in groups.iter().filter(|ix| !kept.contains(ix)) {
-                if let Some(part) = part_of(*ix) {
-                    together.entry(part).or_default().push(*ix);
-                }
-            }
-            let mut together: Vec<(Part, Vec<Ix>)> = together.into_iter().filter(|(_, some)| some.len() > 1).collect();
-            together.sort_by(|a, b| (Reverse(a.1.len()), &a.0).cmp(&(Reverse(b.1.len()), &b.0)));
-            let mut combined: BTreeSet<Ix> = BTreeSet::new();
-            for (part, some) in together {
-                if count <= LIMIT {
-                    break;
-                }
-                count = count + 1 - some.len();
-                combined.extend(&some);
-                let team = some.first().and_then(|ix| self.owner(*ix));
-                buildings.push(Building { part: Some(part), team, groups: some });
-            }
-            buildings.extend(groups.iter().filter(|ix| !combined.contains(ix)).map(single));
+        let open = |building: &Building| building.groups.iter().any(|ix| kept.contains(ix));
+        let weight = |building: &Building| {
+            building.groups.iter().filter_map(|ix| holds.get(ix.at()).copied()).max().unwrap_or_default()
         };
-        combine(&contents.near, &|ix| self.neighbour_part(ix));
-        combine(&contents.own, &|ix| self.group(ix).map(application));
+        let own = self.applications(&contents.own, &kept);
+        let near = self.applications(&contents.near, &kept);
+        let mut count = own.len() + near.len();
+        let mut buildings: Vec<Building> = Vec::new();
+
+        // Neighbours of one type in one team, the most first.
+        let of_type = |building: &Building| building.groups.first().and_then(|ix| self.neighbour_part(*ix));
+        let mut bundles = bundled(near, |building| of_type(building).filter(|_| !open(building)), &mut buildings);
+        bundles.sort_by_cached_key(|(part, some)| (Reverse(some.len()), part.clone()));
+        for (part, some) in bundles {
+            if count > LIMIT {
+                count = count + 1 - some.len();
+                buildings.extend(together(part, some));
+            } else {
+                buildings.extend(some);
+            }
+        }
+
+        // Its own groups of one application or namespace, the least important first. The most important one stays open
+        // when hardly anything would be left of the map.
+        let part_of = self.own_parts(&contents.own);
+        let of_part = |building: &Building| building.groups.first().and_then(|ix| self.group(*ix)).map(&part_of);
+        let mut bundles = bundled(own, |building| of_part(building).filter(|_| !open(building)), &mut buildings);
+        bundles.sort_by_cached_key(|(part, some)| {
+            let first = some.first().and_then(|building| building.groups.first()).copied();
+            (some.iter().map(weight).max(), Reverse(some.len()), part.clone().only_in(None), first)
+        });
+        let last = bundles.len().saturating_sub(1);
+        for (place, (part, some)) in bundles.into_iter().enumerate() {
+            let left = count + 1 - some.len();
+            if count > LIMIT && (place < last || left >= FEW) {
+                count = left;
+                buildings.extend(together(part, some));
+            } else {
+                buildings.extend(some);
+            }
+        }
 
         if buildings.len() > LIMIT {
-            let weight = |building: &Building| {
-                building.groups.iter().filter_map(|ix| holds.get(ix.at()).copied()).max().unwrap_or_default()
-            };
             buildings.sort_by_cached_key(|building| {
                 let first = building.groups.first().copied();
                 let chosen = building.part.is_none() && first == selected && selected.is_some();
-                let close = building.part.is_none() && first.is_some_and(|ix| kept.contains(&ix));
+                let close = building.part.is_none() && open(building);
                 (!chosen, !close, Reverse(weight(building)), first)
             });
             let mut groups: Vec<Ix> =
@@ -311,9 +387,86 @@ impl Graph {
         self.in_order(buildings)
     }
 
+    /// These groups sorted into applications, each one with the group first that holds up the others. The groups must be in
+    /// their usual order.
+    pub fn by_application(&self, groups: &[Ix]) -> Vec<Vec<Ix>> {
+        self.applications(groups, &BTreeSet::new()).into_iter().map(|building| building.groups).collect()
+    }
+
+    /// One building for every application: a workload, with the Service and the Ingress of the same name in front of it,
+    /// and with what is only there for it. Everything else stays alone, and so do the ones in `kept`.
+    fn applications(&self, groups: &[Ix], kept: &BTreeSet<Ix>) -> Vec<Building> {
+        // Equal names are next to each other, and there the same place too.
+        let same = |a: &Ix, b: &Ix| match (self.group(*a), self.group(*b)) {
+            (Some(a), Some(b)) => {
+                (&a.name, &a.namespace, a.source, a.team) == (&b.name, &b.namespace, b.source, b.team)
+            }
+            _ => false,
+        };
+        let mut buildings = Vec::with_capacity(groups.len());
+        for some in groups.chunk_by(same) {
+            let base = self.base_of(some).filter(|_| some.len() > 1 && !some.iter().any(|ix| kept.contains(ix)));
+            let team = some.first().and_then(|ix| self.owner(*ix));
+            let building = |groups| Building { part: None, team, groups };
+            match base {
+                Some(base) => {
+                    let others = some.iter().copied().filter(|ix| *ix != base);
+                    buildings.push(building([base].into_iter().chain(others).collect()));
+                }
+                None => buildings.extend(some.iter().map(|ix| building(vec![*ix]))),
+            }
+        }
+
+        let is_free = |ix: &Ix| !kept.contains(ix);
+        let (servants, mut buildings): (Vec<_>, Vec<_>) = buildings.into_iter().partition(|building| {
+            matches!(building.groups.as_slice(), [ix] if is_free(ix) && self.master_of(*ix).is_some_and(|ix| is_free(&ix)))
+        });
+        let place: HashMap<Ix, usize> =
+            buildings.iter().enumerate().flat_map(|(at, one)| one.groups.iter().map(move |ix| (*ix, at))).collect();
+        for servant in servants {
+            let master = servant.groups.first().and_then(|ix| self.master_of(*ix));
+            match master.and_then(|ix| place.get(&ix)).and_then(|at| buildings.get_mut(*at)) {
+                Some(building) if building.team == servant.team => building.groups.extend(servant.groups),
+                // It belongs to something that is not on this map, or in another district.
+                Some(_) | None => buildings.push(servant),
+            }
+        }
+        buildings
+    }
+
+    /// The workload that this is only there for: the only one that uses a volume claim, or the only one behind a Service
+    /// that nobody calls. Databases often have such a Service for their own members.
+    fn master_of(&self, ix: Ix) -> Option<Ix> {
+        let mut around = match self.group(ix)?.asset_type.kubernetes_kind()? {
+            "PersistentVolumeClaim" => self.needed_by(ix).map(|link| link.from).collect::<Vec<_>>(),
+            "Service" if self.needed_by(ix).next().is_none() => self.needs(ix).map(|link| link.to).collect(),
+            _ => return None,
+        };
+        around.retain(|ix| self.group(*ix).is_some_and(|group| group.asset_type.is_workload()));
+        if let [only] = around.as_slice() { Some(*only) } else { None }
+    }
+
+    /// What the own groups of a view belong to. The source is only part of it when several sources have the same.
+    fn own_parts(&self, own: &[Ix]) -> impl Fn(&Group) -> Part {
+        let mut sources: BTreeMap<Part, Option<SourceId>> = BTreeMap::new();
+        for group in own.iter().filter_map(|ix| self.group(*ix)) {
+            sources
+                .entry(Part::of(group))
+                .and_modify(|only| *only = only.filter(|only| *only == group.source))
+                .or_insert(Some(group.source));
+        }
+        move |group| {
+            let part = Part::of(group);
+            let is_shared = sources.get(&part).is_some_and(Option::is_none);
+            part.only_in(is_shared.then_some(group.source))
+        }
+    }
+
     /// By name, so that the same view always comes out the same.
     fn in_order(&self, mut buildings: Vec<Building>) -> Vec<Building> {
-        buildings.sort_by_cached_key(|building| (building.part.clone(), building.groups.first().copied()));
+        buildings.sort_by_cached_key(|building| {
+            (building.part.clone().map(|part| part.only_in(None)), building.groups.first().copied())
+        });
         buildings
     }
 
@@ -324,11 +477,18 @@ impl Graph {
         types.all(|other| other == first).then(|| text::inside_sentence(first.name()))
     }
 
+    /// The source of a part, when that is needed to tell it apart.
+    fn source_words(&self, part: &Part, before: &str) -> String {
+        let source = part.source().and_then(|source| self.source(source));
+        source.map(|source| format!("{before}{}", source.name)).unwrap_or_default()
+    }
+
     /// What a building is called, such as "12 services in Merchant".
     pub fn part_name(&self, building: &Building) -> String {
         let groups = building.groups.len() as u64;
         let kind = self.one_kind(&building.groups);
         let counted = text::count(groups, kind.as_deref().unwrap_or("group"));
+        let from = |part: &Part, before: &str| self.source_words(part, before);
         match &building.part {
             None => building
                 .groups
@@ -340,10 +500,12 @@ impl Graph {
                 Some(team) => format!("{counted} in {}", team.name),
                 None => format!("{counted} with no owner"),
             },
-            Some(Part::Application(name) | Part::Namespace(name)) => format!("{counted} in {name}"),
+            Some(part @ (Part::Application { name, .. } | Part::Namespace { name, .. })) => {
+                format!("{counted} in {name}{}", from(part, ", "))
+            }
             // Nodes and servers never belong to an application, so there is nothing to explain about them.
-            Some(Part::Loose) if kind.is_some() => counted,
-            Some(Part::Loose) => format!("{counted} without an app"),
+            Some(part @ Part::Loose { .. }) if kind.is_some() => format!("{counted}{}", from(part, " in ")),
+            Some(part @ Part::Loose { .. }) => format!("{counted} without an app{}", from(part, " in ")),
             Some(Part::Rest) => "Everything else".to_owned(),
         }
     }
@@ -356,8 +518,10 @@ impl Graph {
                 Some(team) => format!("{groups} in {}", team.name),
                 None => format!("{groups} with no owner"),
             },
-            Some(Part::Application(name) | Part::Namespace(name)) => format!("{groups} in {name}"),
-            None | Some(Part::Loose | Part::Rest) => self.part_name(building),
+            Some(part @ (Part::Application { name, .. } | Part::Namespace { name, .. })) => {
+                format!("{groups} in {name}{}", self.source_words(part, ", "))
+            }
+            None | Some(Part::Loose { .. } | Part::Rest) => self.part_name(building),
         }
     }
 }

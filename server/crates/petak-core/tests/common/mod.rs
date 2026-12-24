@@ -54,12 +54,14 @@ impl Demo {
             .map(|(name, at)| (name, FlowId(id(3, at))))
             .collect();
         let graph = Graph::build(GraphInput {
+            sources: Vec::new(),
             teams: list(&world, "teams")
                 .iter()
                 .map(|team| TeamInput {
                     id: teams[&text(team, "id")],
                     name: text(team, "name"),
                     channel: None,
+                    link: None,
                     city_slot: team.get("citySlot").and_then(Value::as_u64).map(|slot| slot as u32),
                 })
                 .collect(),
@@ -67,6 +69,7 @@ impl Demo {
             groups: list(&world, "groups")
                 .iter()
                 .map(|group| GroupInput {
+                    source: petak_core::ids::SourceId(uuid::Uuid::nil()),
                     id: groups[&text(group, "name")],
                     name: text(group, "name"),
                     asset_type: AssetType::from_text(&text(group, "type")),
@@ -81,6 +84,9 @@ impl Demo {
                     missing_since: None,
                     apps: Vec::new(),
                     part_of: None,
+                    calls_known: false,
+                    addresses: Vec::new(),
+                    wanted: petak_core::snapshot::Wanted::Unknown,
                 })
                 .collect(),
             edges: list(&world, "edges")

@@ -7,6 +7,7 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use petak_core::ids::UserId;
+use petak_store::Actor;
 use serde::{Deserialize, Serialize};
 use time::Duration;
 use utoipa::ToSchema;
@@ -104,27 +105,32 @@ pub async fn sign_in(
     if email.chars().count() > 320 || password.chars().count() > auth::LONGEST_PASSWORD {
         return Err(ApiError::wrong_sign_in());
     }
-    let started = now();
-    let (failed, last) = app.store().failed_sign_ins(&email, started - Duration::days(1)).await?;
-    if let Some(wait) =
-        wait(failed).zip(last).map(|(wait, last)| wait - (started - last)).filter(|wait| wait.is_positive())
-    {
-        return Err(ApiError::wait(wait.whole_seconds().unsigned_abs() + 1));
-    }
-    let account = app.store().account(&email).await?;
-    let (user, stored) = account.unzip();
-    // The answer and the time it takes are the same with and without an account.
-    if !auth::check_password(password, stored).await? {
-        app.store().record_failed_sign_in(&email, now()).await?;
-        return Err(ApiError::wrong_sign_in());
-    }
-    let user = user.ok_or_else(ApiError::wrong_sign_in)?;
+    let user = try_password(&app, &email, password, Actor(None)).await?.ok_or_else(ApiError::wrong_sign_in)?;
     let token = auth::new_token();
     let started = now();
     app.store().start_session(user, &email, &auth::hash_token(&token), started, started + LASTS).await?;
     let session = app.store().session(&auth::hash_token(&token), started).await?.ok_or_else(ApiError::broken)?;
     let info = info(&app, Some(session.try_into()?)).await?;
     Ok(([(header::SET_COOKIE, cookie(&token, LASTS.whole_seconds())?)], Json(info)).into_response())
+}
+
+/// Whose password this is, when it is the right one. After five wrong ones for an account, every new try has to wait,
+/// wherever it is given. The answer and the time it takes are the same with and without an account.
+async fn try_password(app: &App, email: &str, password: String, actor: Actor) -> Result<Option<UserId>, ApiError> {
+    let _turn = app.turnstile().enter(email).await?;
+    let started = now();
+    let (wrong, last) = app.store().wrong_passwords(email, started - Duration::days(1)).await?;
+    if let Some(wait) =
+        wait(wrong).zip(last).map(|(wait, last)| wait - (started - last)).filter(|wait| wait.is_positive())
+    {
+        return Err(ApiError::wait(wait.whole_seconds().unsigned_abs() + 1));
+    }
+    let (user, stored) = app.store().account(email).await?.unzip();
+    if auth::check_password(password, stored).await? {
+        return Ok(user);
+    }
+    app.store().record_wrong_password(email, actor, now()).await?;
+    Ok(None)
 }
 
 /// How long the next try has to wait after so many wrong ones: 2 seconds, then twice as long each time.
@@ -144,7 +150,7 @@ pub async fn sign_out(_: OwnPage, State(app): State<App>, headers: HeaderMap) ->
 
 /// Change your own password. Every session ends, this one too.
 #[utoipa::path(put, path = "/api/session/password", tag = "Session", request_body = NewPassword,
-    responses((status = 204), (status = 422, body = ErrorBody)))]
+    responses((status = 204), (status = 422, body = ErrorBody), (status = 429, body = ErrorBody)))]
 pub async fn change_password(
     Viewer(person): Viewer,
     State(app): State<App>,
@@ -154,8 +160,9 @@ pub async fn change_password(
     if let Some(problem) = auth::password_problem(&new) {
         return Err(ApiError::bad_input("weak_password", problem));
     }
-    let stored = app.store().password_hash(person.id).await?;
-    if current.chars().count() > auth::LONGEST_PASSWORD || !auth::check_password(current, stored).await? {
+    let right = current.chars().count() <= auth::LONGEST_PASSWORD
+        && try_password(&app, &person.email.to_lowercase(), current, person.actor()).await?.is_some();
+    if !right {
         return Err(ApiError::bad_input("wrong_password", "Your current password is not right."));
     }
     let hash = auth::hash_password(new).await?;

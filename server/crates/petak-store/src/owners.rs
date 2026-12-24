@@ -10,6 +10,7 @@ use petak_core::{
 use serde_json::{Value, json};
 use sqlx::PgConnection;
 use time::OffsetDateTime;
+use uuid::Uuid;
 
 use crate::{Actor, BATCH, Result, Store, StoreError, audit, raise_version};
 
@@ -18,7 +19,15 @@ pub struct TeamRow {
     pub id: TeamId,
     pub name: String,
     pub channel: Option<String>,
+    pub link: Option<String>,
     pub city_slot: Option<i32>,
+}
+
+/// How to reach a team: what people read, and where a click on it leads.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Reach<'a> {
+    pub channel: Option<&'a str>,
+    pub link: Option<&'a str>,
 }
 
 #[derive(Clone, Debug)]
@@ -94,22 +103,42 @@ async fn rules(db: &mut PgConnection) -> Result<Vec<RuleRow>> {
     .collect()
 }
 
-async fn subjects(db: &mut PgConnection, source: Option<SourceId>) -> Result<Vec<SubjectRow>> {
+/// Whose owner is worked out.
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum Scope<'a> {
+    All,
+    Source(SourceId),
+    /// Only these groups. Nobody else can have changed.
+    Groups(&'a [Uuid]),
+}
+
+impl<'a> Scope<'a> {
+    const fn parts(self) -> (Option<Uuid>, Option<&'a [Uuid]>) {
+        match self {
+            Scope::All => (None, None),
+            Scope::Source(source) => (Some(source.0), None),
+            Scope::Groups(groups) => (None, Some(groups)),
+        }
+    }
+}
+
+async fn subjects(db: &mut PgConnection, scope: Scope<'_>) -> Result<Vec<SubjectRow>> {
+    let (source, groups) = scope.parts();
     let rows = sqlx::query!(
         r#"SELECT a.id AS "id!", a.name AS "name!", a.type AS "type_id!", a.raw_type AS "raw_type!", a.namespace AS "namespace?",
                   a.labels AS "labels!", s.name AS "source!", a.source_team_id AS "source_team_id?", a.team_id AS "team_id?",
                   a.team_reason AS "team_reason?", a.team_rule_id AS "team_rule_id?", m.team_id AS "manual?",
                   a.first_seen_at AS "first_seen_at!",
-                  CASE WHEN a.missing_since IS NOT NULL THEN 0 ELSE greatest(1, coalesce(c.members, 0)) END AS "assets!"
+                  CASE WHEN a.missing_since IS NOT NULL THEN 0 ELSE greatest(1, (
+                      SELECT count(*) FROM assets c WHERE c.parent_id = a.id AND c.missing_since IS NULL
+                  )) END AS "assets!"
            FROM assets a
            JOIN sources s ON s.id = a.source_id
            LEFT JOIN manual_owners m ON m.asset_id = a.id
-           LEFT JOIN (
-               SELECT parent_id, count(*) AS members FROM assets
-               WHERE parent_id IS NOT NULL AND missing_since IS NULL GROUP BY parent_id
-           ) c ON c.parent_id = a.id
-           WHERE a.parent_id IS NULL AND ($1::uuid IS NULL OR a.source_id = $1)"#,
-        source.map(|id| id.0)
+           WHERE a.parent_id IS NULL AND ($1::uuid IS NULL OR a.source_id = $1)
+             AND ($2::uuid[] IS NULL OR a.id = ANY($2))"#,
+        source,
+        groups
     )
     .fetch_all(db)
     .await?;
@@ -136,16 +165,17 @@ async fn subjects(db: &mut PgConnection, source: Option<SourceId>) -> Result<Vec
         .collect())
 }
 
-/// Works out who owns every group, of one source or of all. This is the only place that writes `team_id`.
+/// Works out who owns some groups, or all of them. This is the only place that writes `team_id`.
 pub(crate) async fn work_out(
     tx: &mut PgConnection,
-    source: Option<SourceId>,
+    scope: Scope<'_>,
     is_news: bool,
     now: OffsetDateTime,
 ) -> Result<()> {
+    let (source, groups) = scope.parts();
     let rules: Vec<Rule> = rules(tx).await?.into_iter().map(|row| row.rule).collect();
     let mut changed = Vec::new();
-    for row in subjects(tx, source).await? {
+    for row in subjects(tx, scope).await? {
         let decision = owners::decide(&row.subject, row.manual, row.source, &rules);
         let team = decision.map(|decision| decision.team);
         let (reason, rule) = match decision.map(|decision| decision.reason) {
@@ -170,9 +200,9 @@ pub(crate) async fn work_out(
              FROM UNNEST($1::uuid[], $2::uuid[], $3::text[], $4::uuid[]) AS u(id, team_id, reason, rule_id)
              WHERE a.id = u.id",
             &ids,
-            &teams as &[Option<uuid::Uuid>],
+            &teams as &[Option<Uuid>],
             &reasons as &[Option<String>],
-            &rules as &[Option<uuid::Uuid>]
+            &rules as &[Option<Uuid>]
         )
         .execute(&mut *tx)
         .await?;
@@ -182,9 +212,10 @@ pub(crate) async fn work_out(
         "UPDATE assets m SET team_id = g.team_id, team_reason = CASE WHEN g.team_id IS NULL THEN NULL ELSE 'parent' END,
                              team_rule_id = NULL
          FROM assets g
-         WHERE m.parent_id = g.id AND ($1::uuid IS NULL OR m.source_id = $1)
+         WHERE m.parent_id = g.id AND ($1::uuid IS NULL OR m.source_id = $1) AND ($2::uuid[] IS NULL OR g.id = ANY($2))
            AND (m.team_id IS DISTINCT FROM g.team_id OR m.team_reason IS DISTINCT FROM CASE WHEN g.team_id IS NULL THEN NULL ELSE 'parent' END)",
-        source.map(|id| id.0)
+        source,
+        groups
     )
     .execute(&mut *tx)
     .await?;
@@ -219,23 +250,23 @@ pub(crate) async fn work_out(
 
 impl Store {
     pub async fn teams(&self) -> Result<Vec<TeamRow>> {
-        Ok(sqlx::query!("SELECT id, name, channel, city_slot FROM teams ORDER BY lower(name) LIMIT 5000")
+        Ok(sqlx::query!("SELECT id, name, channel, link, city_slot FROM teams ORDER BY lower(name) LIMIT 5000")
             .fetch_all(&self.pool)
             .await?
             .into_iter()
-            .map(|row| TeamRow { id: row.id.into(), name: row.name, channel: row.channel, city_slot: row.city_slot })
+            .map(|row| TeamRow {
+                id: row.id.into(),
+                name: row.name,
+                channel: row.channel,
+                link: row.link,
+                city_slot: row.city_slot,
+            })
             .collect())
     }
 
-    pub async fn create_team(
-        &self,
-        name: &str,
-        channel: Option<&str>,
-        actor: Actor,
-        now: OffsetDateTime,
-    ) -> Result<TeamId> {
+    pub async fn create_team(&self, name: &str, reach: Reach<'_>, actor: Actor, now: OffsetDateTime) -> Result<TeamId> {
         let mut tx = self.begin().await?;
-        let id = add_team(&mut tx, name, channel, actor, now).await?;
+        let id = add_team(&mut tx, name, reach, actor, now).await?;
         raise_version(&mut tx).await?;
         tx.commit().await?;
         Ok(id)
@@ -245,20 +276,26 @@ impl Store {
         &self,
         id: TeamId,
         name: &str,
-        channel: Option<&str>,
+        reach: Reach<'_>,
         actor: Actor,
         now: OffsetDateTime,
     ) -> Result<()> {
         let mut tx = self.begin().await?;
-        let before = sqlx::query!("SELECT name, channel FROM teams WHERE id = $1 FOR UPDATE", id.0)
+        let before = sqlx::query!("SELECT name, channel, link FROM teams WHERE id = $1 FOR UPDATE", id.0)
             .fetch_optional(&mut *tx)
             .await?
             .ok_or(StoreError::NotFound)?;
-        sqlx::query!("UPDATE teams SET name = $2, channel = $3 WHERE id = $1", id.0, name, channel)
-            .execute(&mut *tx)
-            .await?;
-        let before = json!({ "name": before.name, "channel": before.channel });
-        let after = json!({ "name": name, "channel": channel });
+        sqlx::query!(
+            "UPDATE teams SET name = $2, channel = $3, link = $4 WHERE id = $1",
+            id.0,
+            name,
+            reach.channel,
+            reach.link
+        )
+        .execute(&mut *tx)
+        .await?;
+        let before = json!({ "name": before.name, "channel": before.channel, "link": before.link });
+        let after = json!({ "name": name, "channel": reach.channel, "link": reach.link });
         audit(&mut tx, actor, "team_changed", &id.to_string(), Some(before), Some(after), now).await?;
         raise_version(&mut tx).await?;
         Ok(tx.commit().await?)
@@ -273,7 +310,7 @@ impl Store {
             .ok_or(StoreError::NotFound)?;
         let before = json!({ "name": before.name, "channel": before.channel });
         audit(&mut tx, actor, "team_deleted", &id.to_string(), Some(before), None, now).await?;
-        work_out(&mut tx, None, false, now).await?;
+        work_out(&mut tx, Scope::All, false, now).await?;
         raise_version(&mut tx).await?;
         Ok(tx.commit().await?)
     }
@@ -284,7 +321,7 @@ impl Store {
 
     /// Every group with what decides its owner, to try rules without saving them.
     pub async fn subjects(&self) -> Result<Vec<SubjectRow>> {
-        subjects(&mut *self.pool.acquire().await?, None).await
+        subjects(&mut *self.pool.acquire().await?, Scope::All).await
     }
 
     /// Replaces the whole list of rules, in this order. Teams in `new_teams` are created first, and a rule
@@ -307,7 +344,7 @@ impl Store {
             .fetch_one(&mut *tx)
             .await?;
             if !exists {
-                add_team(&mut tx, name, None, actor, now).await?;
+                add_team(&mut tx, name, Reach::default(), actor, now).await?;
             }
         }
         let teams = sqlx::query!(r#"SELECT id, lower(name) AS "name!" FROM teams"#)
@@ -367,13 +404,18 @@ impl Store {
         if before != after {
             audit(&mut tx, actor, "rules_changed", "rules", Some(json!(before)), Some(json!(after)), now).await?;
         }
-        work_out(&mut tx, None, false, now).await?;
+        work_out(&mut tx, Scope::All, false, now).await?;
         raise_version(&mut tx).await?;
         Ok(tx.commit().await?)
     }
 
-    /// Saves what a person decided. All of it, or nothing.
-    pub async fn assign(&self, assignments: &[Assignment], actor: Actor, now: OffsetDateTime) -> Result<()> {
+    /// Saves what a person decided. All of it, or nothing. Says who owns each of these assets now.
+    pub async fn assign(
+        &self,
+        assignments: &[Assignment],
+        actor: Actor,
+        now: OffsetDateTime,
+    ) -> Result<Vec<(AssetId, Option<TeamId>)>> {
         let mut tx = self.begin().await?;
         let mut before: BTreeMap<AssetId, (String, Option<String>)> = BTreeMap::new();
         for assignment in assignments {
@@ -407,27 +449,31 @@ impl Store {
                 }
             }
         }
-        work_out(&mut tx, None, true, now).await?;
+        let ids: Vec<Uuid> = before.keys().map(|asset| asset.0).collect();
+        work_out(&mut tx, Scope::Groups(&ids), true, now).await?;
+        let mut owners = Vec::with_capacity(ids.len());
         for (asset, (name, team)) in before {
-            let after = sqlx::query_scalar!(
-                r#"SELECT t.name AS "name?" FROM assets a LEFT JOIN teams t ON t.id = a.team_id WHERE a.id = $1"#,
+            let row = sqlx::query!(
+                r#"SELECT t.id AS "id?", t.name AS "name?" FROM assets a LEFT JOIN teams t ON t.id = a.team_id WHERE a.id = $1"#,
                 asset.0
             )
             .fetch_one(&mut *tx)
             .await?;
+            owners.push((asset, row.id.map(Into::into)));
             let before = json!({ "asset": name, "team": team });
-            let after = json!({ "asset": name, "team": after });
+            let after = json!({ "asset": name, "team": row.name });
             audit(&mut tx, actor, "owner_changed", &asset.to_string(), Some(before), Some(after), now).await?;
         }
         raise_version(&mut tx).await?;
-        Ok(tx.commit().await?)
+        tx.commit().await?;
+        Ok(owners)
     }
 }
 
 async fn add_team(
     tx: &mut PgConnection,
     name: &str,
-    channel: Option<&str>,
+    reach: Reach<'_>,
     actor: Actor,
     now: OffsetDateTime,
 ) -> Result<TeamId> {
@@ -438,15 +484,16 @@ async fn add_team(
         .await?;
     let slot = city::free_slot(taken.into_iter().filter_map(|slot| slot.try_into().ok()));
     let id = sqlx::query_scalar!(
-        "INSERT INTO teams (name, channel, city_slot, created_at) VALUES ($1, $2, $3, $4) RETURNING id",
+        "INSERT INTO teams (name, channel, link, city_slot, created_at) VALUES ($1, $2, $3, $4, $5) RETURNING id",
         name,
-        channel,
+        reach.channel,
+        reach.link,
         i32::try_from(slot).ok(),
         now
     )
     .fetch_one(&mut *tx)
     .await?;
-    let after = json!({ "name": name, "channel": channel });
+    let after = json!({ "name": name, "channel": reach.channel, "link": reach.link });
     audit(tx, actor, "team_created", &id.to_string(), None, Some(after), now).await?;
     Ok(id.into())
 }

@@ -13,6 +13,7 @@ import { CopyButton, Failure, Mistake, ui, useTitle } from '../../ui/parts';
 import { count, number } from '../../ui/words';
 import { SceneStage } from '../shared/Stage';
 import { useCan } from '../shared/session';
+import { freeName } from './names';
 import styles from './Setup.module.css';
 
 const route = getRouteApi('/shell/setup');
@@ -150,10 +151,13 @@ export const Setup = () => {
       </section>
       <main className={styles.area}>
         <SceneStage
+          // Another source builds another example.
+          key={kind}
           scene={scene}
           labels={NO_LABELS}
           title={kind === 'csv' ? 'An example of servers' : 'An example of a cluster'}
           most={1.1}
+          rise
         />
         <div className={`light ${ui.sheet} ${styles.sheet}`}>
           {!admin ? (
@@ -220,7 +224,7 @@ const Cluster = () => {
         </div>
         <div>
           <h3 className={styles.small}>What we read</h3>
-          <p>Names and labels</p>
+          <p>Names, labels, and addresses</p>
           <p>What connects to what</p>
           <p>Namespaces and nodes</p>
         </div>
@@ -271,6 +275,7 @@ const COLUMNS = [
   ['runs_on', 'Runs on'],
   ['namespace', 'Namespace'],
   ['technology', 'Technology'],
+  ['address', 'Address'],
 ] as const;
 
 const File = ({ source }: { source: Schemas['SourceItem'] | undefined }) => {
@@ -291,13 +296,9 @@ const File = ({ source }: { source: Schemas['SourceItem'] | undefined }) => {
     }) => {
       let id = made;
       if (!id) {
-        const name = chosen.name.replace(/\.csv$/i, '').slice(0, 80) || 'Servers';
         const names = (await client.fetchQuery(queries.sources())).items.map((one) => one.name);
-        // Two files can have the same name, but two sources cannot.
-        const free = names.includes(name)
-          ? `${name} (${names.filter((one) => one.startsWith(name)).length + 1})`
-          : name;
-        id = (await answer(api.POST('/api/sources', { body: { kind: 'csv', name: free } }))).id;
+        const name = freeName(chosen.name.replace(/\.csv$/i, ''), names);
+        id = (await answer(api.POST('/api/sources', { body: { kind: 'csv', name } }))).id;
         setMade(id);
         void client.invalidateQueries({ queryKey: ['sources'] });
       }
@@ -504,7 +505,14 @@ export const Scan = () => {
         </div>
       </section>
       <main className={styles.area}>
-        <SceneStage scene={scene} labels={NO_LABELS} title="An example" most={1.1} />
+        <SceneStage
+          key={done ? 'done' : 'reading'}
+          scene={scene}
+          labels={NO_LABELS}
+          title="An example"
+          most={1.1}
+          rise
+        />
         <div className={`light ${ui.sheet} ${styles.sheet}`} role="status">
           {!run ? (
             <div className={styles.column}>

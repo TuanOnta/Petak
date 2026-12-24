@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM sync_runs old WHERE old.source_id = $1 AND old.started_at < $2\n           AND EXISTS (SELECT 1 FROM sync_runs newer WHERE newer.source_id = $1 AND newer.started_at > old.started_at\n                       AND newer.status IN ('complete', 'partial'))",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a75995a542adfb0b172c16bb4e300bc6b479ce084c091e96a833838dca69d119"
+}

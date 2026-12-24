@@ -10,11 +10,13 @@ const USUAL_WIDTH = 960;
 
 /** Finds a place for every building and a way for every line. The same input always gives the same map. */
 export const layout = (input: LayoutInput): Layout => {
-  // The order of the input must not matter, so it is sorted first.
+  // The order of the input must not matter, so it is sorted first. Two things with one name keep their order by ID.
+  const order = new Map(input.buildings.map(({ id, name = '' }) => [id, `${name}\n${id}`]));
+  const at = (id: string) => order.get(id) ?? id;
   const sorted: LayoutInput = {
     districts: [...input.districts].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : a.id < b.id ? -1 : 1)),
-    buildings: [...input.buildings].sort((a, b) => (a.id < b.id ? -1 : 1)),
-    lines: [...input.lines].sort((a, b) => (a.from + a.to < b.from + b.to ? -1 : 1)),
+    buildings: [...input.buildings].sort((a, b) => (at(a.id) < at(b.id) ? -1 : 1)),
+    lines: [...input.lines].sort((a, b) => (at(a.from) + at(a.to) < at(b.from) + at(b.to) ? -1 : 1)),
   };
   const { cells, backwards } = place(sorted);
   const first = route(sorted, cells, backwards, nameWidth, 0);

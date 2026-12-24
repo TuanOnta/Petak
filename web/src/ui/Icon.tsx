@@ -15,6 +15,9 @@ const PATHS = {
   person: 'M12 11a4 4 0 1 0 0-8a4 4 0 0 0 0 8M4 21c0-9 16-9 16 0',
   close: 'M6 6l12 12M18 6L6 18',
   file: 'M6 3h8l4 4v14H6zM14 3v4h4M9 13h6M9 17h6',
+  book: 'M12 6.500c-2-1.500-5-2-8-1.500v13c3-.5 6 0 8 1.500c2-1.500 5-2 8-1.500V5c-3-.5-6 0-8 1.500M12 6.500v13',
+  picture: 'M4 6h16v13H4zM4 16l5-5l4 4l2.500-2.500L20 17M15.500 9.500h.01',
+  clock: 'M12 21a9 9 0 1 0 0-18a9 9 0 0 0 0 18M12 7v5l3.500 2',
 } as const;
 
 export type IconName = keyof typeof PATHS;

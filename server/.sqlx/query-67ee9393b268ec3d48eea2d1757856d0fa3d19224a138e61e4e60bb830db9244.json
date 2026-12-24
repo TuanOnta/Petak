@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM call_clues c WHERE source_id = $1 AND NOT EXISTS (\n                 SELECT 1 FROM UNNEST($2::uuid[], $3::uuid[]) AS u(from_id, to_id)\n                 WHERE u.from_id = c.from_id AND u.to_id = c.to_id)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "UuidArray",
+        "UuidArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "67ee9393b268ec3d48eea2d1757856d0fa3d19224a138e61e4e60bb830db9244"
+}

@@ -1,0 +1,64 @@
+/* The list can be very long. This stays in view, to jump from day to day. */
+.skyline {
+  position: sticky;
+  top: 24px;
+  margin-top: 12px;
+}
+
+.skyline > p {
+  min-height: 40px;
+  text-align: center;
+}
+
+.city {
+  border-radius: 14px;
+  outline-offset: 4px;
+}
+
+.city > svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.letter {
+  fill: #ffffff;
+  font-size: 12px;
+  font-weight: 800;
+  opacity: 0.8;
+  text-anchor: middle;
+}
+
+.day {
+  cursor: pointer;
+}
+
+.area {
+  fill: transparent;
+}
+
+/* When the filter changes, every tower finds its new height from where it is. */
+.tower {
+  transform: translateY(var(--down));
+  transition: transform 420ms var(--quick);
+}
+
+/* The first time, they grow out of the ground, one day after the other. */
+.city[data-new] .tower {
+  transition-delay: calc(var(--turn) * 14ms);
+}
+
+@starting-style {
+  .city[data-new] .tower {
+    transform: translateY(60px);
+  }
+}
+
+.day[data-hot]:not([data-on]) .tower > path:last-of-type {
+  fill: #ffffff;
+}
+
+:global(:root[data-by="keyboard"]) .tower {
+  transition: none;
+}

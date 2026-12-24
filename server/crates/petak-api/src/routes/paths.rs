@@ -28,7 +28,10 @@ use crate::{
     error::{Answer, ApiError, ErrorBody},
     routes::{
         assets::{Proof, gone},
-        views::{BuildingState, GroupName, Selection, ViewBuilding, ViewDistrict, ViewLine, building, districts, line},
+        search::{self, Fit, at_address, cleaned, nearly},
+        views::{
+            BuildingState, GroupName, Selection, ViewBuilding, ViewDistrict, ViewLine, buildings, districts, line,
+        },
     },
 };
 
@@ -148,7 +151,7 @@ pub async fn find(
         }
         drawn.extend(new);
     }
-    let buildings: Vec<Building> = drawn
+    let ready: Vec<Building> = drawn
         .iter()
         .map(|ix| Building { part: None, team: graph.group(*ix).and_then(|group| group.team), groups: vec![*ix] })
         .collect();
@@ -171,24 +174,18 @@ pub async fn find(
         shared_groups: group_refs(graph, &found.shared),
         common_callers: group_refs(graph, &found.common_callers),
         steps,
-        districts: districts(graph, &buildings),
+        districts: districts(graph, &ready),
         lines: lines
             .iter()
-            .filter_map(|one| line(graph, &buildings, one, &selection))
+            .filter_map(|one| line(graph, &ready, one, &selection))
             .map(|mut line| {
                 line.lanes.iter_mut().for_each(|lane| lane.affected = on_route);
                 line
             })
             .collect(),
-        buildings: buildings
-            .iter()
-            .map(|one| {
-                let mut shown = building(graph, one, copy.holds(), &selection);
-                if on_route {
-                    shown.state = BuildingState::Affected;
-                }
-                shown
-            })
+        buildings: buildings(graph, &ready, copy.holds(), &selection)
+            .into_iter()
+            .map(|one| ViewBuilding { state: if on_route { BuildingState::Affected } else { one.state }, ..one })
             .collect(),
         flows: flows.iter().filter_map(|flow| graph.flow(*flow)).map(flow_ref).collect(),
         graph_version: copy.pulse.version,
@@ -224,6 +221,7 @@ pub struct Target {
 pub struct Targets {
     /// Connected assets first, nearest first. At most 20.
     pub items: Vec<Target>,
+    pub fit: Fit,
     /// How many assets fit what was typed.
     pub total: u32,
     /// How many assets are connected in this direction.
@@ -244,8 +242,9 @@ pub async fn targets(
     let Query(query) = query?;
     let copy = app.copy();
     let graph = &copy.graph;
-    let words = text::search_words(&query.q);
-    let typed = text::search_form(query.q.trim());
+    let asked = cleaned(&query.q);
+    let words = text::search_words(&asked);
+    let typed = text::search_form(asked.trim());
     let (end, way) = match (query.from, query.to) {
         (Some(from), None) => (Some(copy.find(from).ok_or_else(gone)?), Way::Ahead),
         (None, Some(to)) => (Some(copy.find(to).ok_or_else(gone)?), Way::Back),
@@ -256,18 +255,29 @@ pub async fn targets(
     let other_way = if way == Way::Ahead { Way::Back } else { Way::Ahead };
     let near = end.map(|end| routes::connected(graph, end, way)).unwrap_or_default();
     let against = end.map(|end| routes::connected(graph, end, other_way)).unwrap_or_default();
-    let mut all: Vec<_> = graph
-        .groups()
-        .filter(|(ix, group)| Some(*ix) != end && !group.is_missing())
-        // Before anyone types, only connected assets are shown.
-        .filter(
-            |(ix, _)| if words.is_empty() && end.is_some() { near.contains_key(ix) } else { copy.fits(*ix, &words) },
-        )
+    let can_be = |ix: &Ix| Some(*ix) != end && graph.group(*ix).is_some_and(|group| !group.is_missing());
+    // Before anyone types, only connected assets are shown.
+    let fits = |ix: &Ix| if words.is_empty() && end.is_some() { near.contains_key(ix) } else { copy.fits(*ix, &words) };
+    let mut fit = Fit::Words;
+    let mut at_address = at_address(&copy, &asked);
+    let mut found: Vec<Ix> = match at_address {
+        Some(_) => Vec::new(),
+        None => graph.groups().map(|(ix, _)| ix).filter(can_be).filter(fits).collect(),
+    };
+    if found.is_empty() && !words.is_empty() {
+        let (how, groups, _) = at_address.take().unwrap_or_else(|| nearly(&copy, &asked));
+        fit = how;
+        found = groups.into_iter().filter(can_be).collect();
+    }
+    let written = search::written(&copy, &asked);
+    let mut all: Vec<_> = found
+        .into_iter()
+        .filter_map(|ix| Some((ix, graph.group(ix)?)))
         .map(|(ix, group)| {
             let name = copy.search_name(ix);
             let rank = if typed.is_empty() {
                 0
-            } else if name == typed {
+            } else if name == typed || Some(ix) == written {
                 1
             } else if name.starts_with(&typed) {
                 2
@@ -298,6 +308,7 @@ pub async fn targets(
                 reversed: steps.is_none() && back,
             })
             .collect(),
+        fit,
         total,
         connected: near.len() as u32,
         graph_version: copy.pulse.version,

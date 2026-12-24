@@ -3,10 +3,14 @@
 import { useQuery } from '@tanstack/react-query';
 import { createRootRoute, createRoute, createRouter, Link, Outlet, redirect } from '@tanstack/react-router';
 import { queries } from './api/queries';
+import { Calls } from './pages/calls/Calls';
+import { Changes } from './pages/changes/Changes';
 import { City } from './pages/city/City';
 import { Home } from './pages/home/Home';
+import { Bots } from './pages/manage/Bots';
 import { Flows } from './pages/manage/Flows';
 import { Manage } from './pages/manage/Manage';
+import { Missing } from './pages/manage/Missing';
 import { Account, History, People } from './pages/manage/People';
 import { Rules } from './pages/manage/Rules';
 import { Sources } from './pages/manage/Sources';
@@ -18,9 +22,12 @@ import { Routes } from './pages/routes/Routes';
 import { Scan, Setup } from './pages/setup/Setup';
 import { TeamSetup } from './pages/setup/TeamSetup';
 import { readAddress, texts, writeAddress } from './pages/shared/address';
+import { Open } from './pages/shared/Open';
 import { Shell } from './pages/shared/Shell';
 import { SignIn } from './pages/signin/SignIn';
 import { Team } from './pages/team/Team';
+import { WeakSpots } from './pages/weak/WeakSpots';
+import { WhatIf } from './pages/whatif/WhatIf';
 import { Failure, Loading, ui } from './ui/parts';
 
 /** Nobody sees a page before we know who they are. */
@@ -46,6 +53,7 @@ const shell = createRoute({ getParentRoute: () => root, id: 'shell', component: 
 const inShell = { getParentRoute: () => shell };
 
 const home = createRoute({ ...inShell, path: '/', component: Home, validateSearch: texts('q') });
+const open = createRoute({ ...inShell, path: '/open', component: Open, validateSearch: texts('q') });
 const city = createRoute({ ...inShell, path: '/city', component: City, validateSearch: texts('team', 'as') });
 const teams = createRoute({ ...inShell, path: '/teams', component: Teams });
 const team = createRoute({
@@ -78,6 +86,20 @@ const noOwner = createRoute({
   component: NoOwner,
   validateSearch: texts('q', 'all', 'cursor'),
 });
+const changes = createRoute({
+  ...inShell,
+  path: '/changes',
+  component: Changes,
+  validateSearch: texts('q', 'team', 'day', 'cursor'),
+});
+const weakSpots = createRoute({
+  ...inShell,
+  path: '/weak-spots',
+  component: WeakSpots,
+  validateSearch: texts('team', 'cursor'),
+});
+const calls = createRoute({ ...inShell, path: '/calls', component: Calls, validateSearch: texts('team', 'cursor') });
+const whatIf = createRoute({ ...inShell, path: '/what-if', component: WhatIf, validateSearch: texts('fail', 'as') });
 const setup = createRoute({ ...inShell, path: '/setup', component: Setup, validateSearch: texts('kind', 'source') });
 const scan = createRoute({ ...inShell, path: '/setup/scan', component: Scan, validateSearch: texts('source') });
 const setupTeams = createRoute({ ...inShell, path: '/setup/teams', component: TeamSetup });
@@ -95,13 +117,16 @@ const sources = createRoute({ ...inManage, path: '/sources', component: Sources 
 const rules = createRoute({ ...inManage, path: '/rules', component: Rules, validateSearch: texts('draft') });
 const manageTeams = createRoute({ ...inManage, path: '/teams', component: ManageTeams });
 const flows = createRoute({ ...inManage, path: '/flows', component: Flows });
+const missing = createRoute({ ...inManage, path: '/missing', component: Missing, validateSearch: texts('cursor') });
 const people = createRoute({ ...inManage, path: '/people', component: People });
+const bots = createRoute({ ...inManage, path: '/bots', component: Bots });
 const history = createRoute({ ...inManage, path: '/history', component: History, validateSearch: texts('before') });
 const account = createRoute({ ...inManage, path: '/account', component: Account });
 
 const tree = root.addChildren([
   shell.addChildren([
     home,
+    open,
     city,
     teams,
     team,
@@ -109,10 +134,14 @@ const tree = root.addChildren([
     members,
     routes,
     noOwner,
+    changes,
+    weakSpots,
+    calls,
+    whatIf,
     setup,
     scan,
     setupTeams,
-    manage.addChildren([manageHome, sources, rules, manageTeams, flows, people, history, account]),
+    manage.addChildren([manageHome, sources, missing, rules, manageTeams, flows, people, bots, history, account]),
   ]),
 ]);
 

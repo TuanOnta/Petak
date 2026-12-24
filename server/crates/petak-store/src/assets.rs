@@ -53,14 +53,16 @@ pub struct MemberRow {
     pub search_name: String,
     pub hosts: Vec<String>,
     pub first_seen_at: OffsetDateTime,
+    pub last_seen_at: OffsetDateTime,
     pub missing_since: Option<OffsetDateTime>,
 }
 
 #[derive(Clone, Debug, Default)]
 pub struct MemberFilter {
-    /// Words in the name or in the name of the host.
+    /// Every word is in the name or in the name of the host.
     pub words: Vec<String>,
-    pub only_missing: bool,
+    /// Only members that are missing, or only the ones that are there. `None` means both.
+    pub missing: Option<bool>,
 }
 
 /// Where a page of members starts.
@@ -72,7 +74,7 @@ pub enum MemberPage {
 }
 
 /// A `LIKE` pattern that finds the text anywhere. `%` and `_` mean themselves.
-fn anywhere(text: &str) -> String {
+pub(crate) fn anywhere(text: &str) -> String {
     let mut pattern = String::with_capacity(text.len() + 2);
     pattern.push('%');
     for letter in text.chars() {
@@ -184,7 +186,8 @@ impl Store {
             sqlx::query_as!(
                 MemberColumns,
                 r#"SELECT m.id AS "id!", m.name AS "name!", m.search_name AS "search_name!",
-                          m.first_seen_at AS "first_seen_at!", m.missing_since AS "missing_since?",
+                          m.first_seen_at AS "first_seen_at!", m.last_seen_at AS "last_seen_at!",
+                          m.missing_since AS "missing_since?",
                           coalesce(h.names, '{}') AS "hosts!", m.details->>'node' AS "node?"
                    FROM assets m
                    LEFT JOIN LATERAL (
@@ -193,13 +196,13 @@ impl Store {
                        WHERE e.from_id = m.id AND e.kind = 'runs_on' AND (e.missing_since IS NULL OR m.missing_since IS NOT NULL)
                    ) h ON true
                    WHERE m.parent_id = $1
-                     AND (NOT $2 OR m.missing_since IS NOT NULL)
+                     AND ($2::boolean IS NULL OR (m.missing_since IS NOT NULL) = $2)
                      AND (m.search_name LIKE ALL($3)
                           OR coalesce(h.search, translate(lower(m.details->>'node'), '-_./', '    ')) LIKE ALL($3))
                      AND (m.search_name, m.id) < ($4::text, $5::uuid)
                    ORDER BY m.search_name DESC, m.id DESC LIMIT $6"#,
                 group.0,
-                filter.only_missing,
+                filter.missing,
                 &patterns,
                 name,
                 id,
@@ -211,7 +214,8 @@ impl Store {
             sqlx::query_as!(
                 MemberColumns,
                 r#"SELECT m.id AS "id!", m.name AS "name!", m.search_name AS "search_name!",
-                          m.first_seen_at AS "first_seen_at!", m.missing_since AS "missing_since?",
+                          m.first_seen_at AS "first_seen_at!", m.last_seen_at AS "last_seen_at!",
+                          m.missing_since AS "missing_since?",
                           coalesce(h.names, '{}') AS "hosts!", m.details->>'node' AS "node?"
                    FROM assets m
                    LEFT JOIN LATERAL (
@@ -220,13 +224,13 @@ impl Store {
                        WHERE e.from_id = m.id AND e.kind = 'runs_on' AND (e.missing_since IS NULL OR m.missing_since IS NOT NULL)
                    ) h ON true
                    WHERE m.parent_id = $1
-                     AND (NOT $2 OR m.missing_since IS NOT NULL)
+                     AND ($2::boolean IS NULL OR (m.missing_since IS NOT NULL) = $2)
                      AND (m.search_name LIKE ALL($3)
                           OR coalesce(h.search, translate(lower(m.details->>'node'), '-_./', '    ')) LIKE ALL($3))
                      AND ($4::text IS NULL OR (m.search_name, m.id) > ($4::text, $5::uuid))
                    ORDER BY m.search_name, m.id LIMIT $6"#,
                 group.0,
-                filter.only_missing,
+                filter.missing,
                 &patterns,
                 name,
                 id,
@@ -260,11 +264,11 @@ impl Store {
                      AND (e.missing_since IS NULL OR m.missing_since IS NOT NULL)
                ) h ON true
                WHERE m.parent_id = $1
-                 AND (NOT $2 OR m.missing_since IS NOT NULL)
+                 AND ($2::boolean IS NULL OR (m.missing_since IS NOT NULL) = $2)
                  AND (m.search_name LIKE ALL($3)
                           OR coalesce(h.search, translate(lower(m.details->>'node'), '-_./', '    ')) LIKE ALL($3))"#,
             group.0,
-            filter.only_missing,
+            filter.missing,
             &patterns,
             first.map(|(name, _)| name),
             first.map(|(_, id)| id.0)
@@ -274,11 +278,11 @@ impl Store {
         Ok((row.total, row.before))
     }
 
-    /// Assets with exactly this ID or name, outside one source. For references in a CSV file.
-    pub async fn look_up(&self, texts: &[String], outside: SourceId) -> Result<Vec<(String, String, AssetId)>> {
+    /// Groups with exactly one of these IDs, outside one source. For references in a CSV file.
+    pub async fn look_up(&self, texts: &[String], outside: SourceId) -> Result<Vec<(String, AssetId)>> {
         Ok(sqlx::query!(
-            "SELECT external_id, name, id FROM assets
-             WHERE source_id <> $2 AND parent_id IS NULL AND missing_since IS NULL AND (external_id = ANY($1) OR name = ANY($1))
+            "SELECT external_id, id FROM assets
+             WHERE source_id <> $2 AND parent_id IS NULL AND missing_since IS NULL AND external_id = ANY($1)
              LIMIT 200000",
             texts,
             outside.0
@@ -286,7 +290,7 @@ impl Store {
         .fetch_all(&self.pool)
         .await?
         .into_iter()
-        .map(|row| (row.external_id, row.name, row.id.into()))
+        .map(|row| (row.external_id, row.id.into()))
         .collect())
     }
 
@@ -305,6 +309,22 @@ impl Store {
         raise_version(&mut tx).await?;
         Ok(tx.commit().await?)
     }
+
+    /// Removes every group that has been missing since before this moment, and says how many that were. What people have
+    /// said about them is gone with them.
+    pub async fn remove_all_missing(&self, before: OffsetDateTime, actor: Actor, now: OffsetDateTime) -> Result<u64> {
+        let mut tx = self.begin().await?;
+        let done = sqlx::query!("DELETE FROM assets WHERE parent_id IS NULL AND missing_since < $1", before)
+            .execute(&mut *tx)
+            .await?
+            .rows_affected();
+        if done > 0 {
+            audit(&mut tx, actor, "missing_removed", "", None, Some(json!({ "groups": done })), now).await?;
+            raise_version(&mut tx).await?;
+        }
+        tx.commit().await?;
+        Ok(done)
+    }
 }
 
 struct MemberColumns {
@@ -312,6 +332,7 @@ struct MemberColumns {
     name: String,
     search_name: String,
     first_seen_at: OffsetDateTime,
+    last_seen_at: OffsetDateTime,
     missing_since: Option<OffsetDateTime>,
     hosts: Vec<String>,
     node: Option<String>,
@@ -327,6 +348,7 @@ impl MemberColumns {
             search_name: self.search_name,
             hosts,
             first_seen_at: self.first_seen_at,
+            last_seen_at: self.last_seen_at,
             missing_since: self.missing_since,
         }
     }

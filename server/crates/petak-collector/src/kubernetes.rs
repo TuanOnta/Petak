@@ -4,7 +4,7 @@
 //! annotations, and the contents of ConfigMaps never leave the cluster, and Secrets are never read.
 
 use std::{
-    collections::{BTreeMap, BTreeSet, HashMap},
+    collections::{BTreeMap, BTreeSet, HashMap, HashSet},
     sync::Arc,
 };
 
@@ -12,23 +12,31 @@ use k8s_openapi::{
     api::{
         apps::v1::{DaemonSet, Deployment, ReplicaSet, StatefulSet},
         batch::v1::{CronJob, Job},
-        core::v1::{Node, PersistentVolumeClaim, Pod, PodSpec, Service},
+        core::v1::{Namespace, Node, PersistentVolumeClaim, Pod, PodSpec, PodTemplateSpec, Service},
         discovery::v1::EndpointSlice,
-        networking::v1::{Ingress, IngressBackend},
+        networking::v1::{Ingress, IngressBackend, NetworkPolicy},
     },
     apimachinery::pkg::apis::meta::v1::{ObjectMeta, OwnerReference},
 };
 use kube::core::{DynamicObject, PartialObjectMeta};
 use petak_core::{
-    snapshot::{End, Evidence, LABEL_LIMIT, Snapshot, SnapshotAsset, SnapshotEdge},
+    snapshot::{
+        ADDRESSES, ANY, End, Evidence, LABEL_LIMIT, NAMESPACE_LABEL, Snapshot, SnapshotAsset, SnapshotEdge, WANTED,
+        addresses,
+    },
     types::{EdgeKind, KnownType},
 };
 use serde_json::Value;
 
-use crate::image;
+use crate::{
+    image,
+    policies::{self, Place, Workload},
+};
 
 const SERVICE_NAME: &str = "kubernetes.io/service-name";
 const GATEWAY_API: &str = "gateway.networking.k8s.io";
+/// So many labels of a namespace are kept.
+const PLACE_LABELS: usize = 12;
 
 /// Everything that was read from a cluster.
 #[derive(Clone, Debug, Default)]
@@ -49,6 +57,10 @@ pub struct Objects {
     pub http_routes: Vec<Arc<DynamicObject>>,
     pub claims: Vec<Arc<PersistentVolumeClaim>>,
     pub nodes: Vec<Arc<Node>>,
+    /// Only for clues about who calls whom. They are not stored.
+    pub policies: Vec<Arc<NetworkPolicy>>,
+    /// Only for their labels, which often say whose everything in them is. They are not stored.
+    pub namespaces: Vec<Arc<PartialObjectMeta<Namespace>>>,
     /// The kinds that the cluster did not let us read, in the plural.
     pub refused: BTreeSet<String>,
 }
@@ -100,6 +112,8 @@ fn controller(meta: &ObjectMeta) -> Option<&OwnerReference> {
 }
 
 struct Builder {
+    /// For every namespace, the labels that everything in it gets.
+    places: BTreeMap<String, BTreeMap<String, String>>,
     assets: BTreeMap<String, SnapshotAsset>,
     edges: BTreeMap<(String, String, EdgeKind), Evidence>,
 }
@@ -115,9 +129,11 @@ impl Builder {
             technology,
             name: key.name.clone(),
             namespace: (!key.namespace.is_empty()).then(|| key.namespace.clone()),
-            labels: meta
-                .labels
-                .iter()
+            labels: self
+                .places
+                .get(&key.namespace)
+                .into_iter()
+                .chain(&meta.labels)
                 .flatten()
                 .take(LABEL_LIMIT)
                 .map(|(key, value)| (key.clone(), value.clone()))
@@ -127,6 +143,21 @@ impl Builder {
         };
         self.assets.insert(id.clone(), asset);
         id
+    }
+
+    /// Where an asset is reached. Alerts and logs often say nothing else.
+    fn reached_at<'a>(&mut self, id: &str, all: impl IntoIterator<Item = &'a str>) {
+        if let (Some(asset), Some(addresses)) = (self.assets.get_mut(id), addresses(all)) {
+            asset.details.insert(ADDRESSES.to_owned(), addresses);
+        }
+    }
+
+    /// How many pods there should be. `None` when they come and go, or when only something that petak does not read knows.
+    fn wants(&mut self, id: &str, pods: Option<i32>) {
+        if let Some(asset) = self.assets.get_mut(id) {
+            let wanted = pods.map_or_else(|| ANY.to_owned(), |pods| pods.max(0).to_string());
+            asset.details.insert(WANTED.to_owned(), wanted);
+        }
     }
 
     fn edge(&mut self, from: &str, to: &str, kind: EdgeKind, over: Option<String>, found_in: &str, object: String) {
@@ -174,23 +205,50 @@ fn service_id(namespace: &str, name: &str) -> String {
     format!("core/Service/{namespace}/{name}")
 }
 
+/// Teams often put their name on a namespace and not on everything in it. So its labels go to all groups in there, as
+/// `namespace/team`, and nobody takes them for labels of the groups themselves. What Kubernetes puts there says nothing.
+fn labels_of_place(meta: &ObjectMeta) -> BTreeMap<String, String> {
+    let is_technical = |key: &str| {
+        let prefix = key.split_once('/').map_or("", |(prefix, _)| prefix);
+        ["kubernetes.io", "k8s.io"]
+            .iter()
+            .any(|domain| prefix.strip_suffix(domain).is_some_and(|before| before.is_empty() || before.ends_with('.')))
+    };
+    let labels = meta.labels.iter().flatten().filter(|(key, _)| !is_technical(key)).take(PLACE_LABELS);
+    labels.map(|(key, value)| (format!("{NAMESPACE_LABEL}{key}"), value.clone())).collect()
+}
+
 /// The snapshot of a cluster. It is complete when nothing was refused.
 pub fn snapshot(objects: &Objects) -> Snapshot {
-    let mut build = Builder { assets: BTreeMap::new(), edges: BTreeMap::new() };
+    let places = objects.namespaces.iter().filter_map(|place| {
+        let meta = &place.metadata;
+        Some((meta.name.clone()?, labels_of_place(meta)))
+    });
+    let mut build = Builder { places: places.collect(), assets: BTreeMap::new(), edges: BTreeMap::new() };
 
     for node in &objects.nodes {
-        build.group(&Key::new("", "Node", &node.metadata), &node.metadata, None);
+        let id = build.group(&Key::new("", "Node", &node.metadata), &node.metadata, None);
+        let addresses = node.status.iter().flat_map(|status| status.addresses.iter().flatten());
+        build.reached_at(&id, addresses.map(|address| address.address.as_str()));
     }
-    for claim in &objects.claims {
-        build.group(&Key::new("", "PersistentVolumeClaim", &claim.metadata), &claim.metadata, None);
-    }
+    claims_of_cluster(objects, &mut build);
     workloads(objects, &mut build);
     let home = pods(objects, &mut build);
     services(objects, &home, &mut build);
     ingresses(objects, &mut build);
     gateways(objects, &mut build);
+    let clue = |((from, to), evidence)| SnapshotEdge {
+        from: End::Here(from),
+        to: End::Here(to),
+        kind: EdgeKind::Calls,
+        evidence,
+    };
 
     Snapshot {
+        clues: policies::allowed(&objects.policies, &labelled(objects), &named(objects))
+            .into_iter()
+            .map(clue)
+            .collect(),
         complete: objects.refused.is_empty(),
         assets: build.assets.into_values().collect(),
         edges: build
@@ -207,52 +265,137 @@ pub fn snapshot(objects: &Objects) -> Snapshot {
     }
 }
 
+/// A StatefulSet makes one claim for every pod, such as `data-kafka-0`. Together they are one thing, like its pods.
+fn claims_of_cluster(objects: &Objects, build: &mut Builder) {
+    let mut sets: HashSet<(&str, String)> = HashSet::new();
+    for set in &objects.stateful_sets {
+        let namespace = set.metadata.namespace.as_deref().unwrap_or_default();
+        let name = set.metadata.name.as_deref().unwrap_or_default();
+        let templates = set.spec.volume_claim_templates.iter().flatten();
+        let names = templates.filter_map(|claim| claim.metadata.name.as_deref());
+        sets.extend(names.map(|template| (namespace, format!("{template}-{name}"))));
+    }
+    for claim in &objects.claims {
+        let key = Key::new("", "PersistentVolumeClaim", &claim.metadata);
+        let set = key.name.rsplit_once('-').filter(|(_, number)| number.parse::<u32>().is_ok()).map(|(set, _)| set);
+        let set = set.filter(|set| sets.contains(&(key.namespace.as_str(), (*set).to_owned())));
+        let id = build.group(&key, &claim.metadata, None);
+        let Some(set) = set else { continue };
+        // Nothing else in the cluster has this ID, even when somebody made a claim with just this name.
+        let all = Key { kind: "PersistentVolumeClaims".to_owned(), name: set.to_owned(), ..key.clone() };
+        let parent = all.external_id();
+        if !build.assets.contains_key(&parent) {
+            build.group(&all, &claim.metadata, None);
+            if let Some(group) = build.assets.get_mut(&parent) {
+                KnownType::PersistentVolumeClaim.id().clone_into(&mut group.asset_type);
+            }
+        }
+        if let Some(member) = build.assets.get_mut(&id) {
+            member.parent = Some(parent);
+            member.labels.clear();
+        }
+    }
+}
+
 fn workloads(objects: &Objects, build: &mut Builder) {
-    let mut add = |group: &str, kind: &str, meta: &ObjectMeta, spec: Option<&PodSpec>| {
+    let mut add = |group: &str, kind: &str, meta: &ObjectMeta, spec: Option<&PodSpec>, wanted: Option<i32>| {
         let key = Key::new(group, kind, meta);
         let id = build.group(&key, meta, technology(spec));
+        build.wants(&id, wanted);
         for claim in claims(spec) {
             build.edge(&id, &claim_id(&key.namespace, claim), EdgeKind::Uses, None, "Volume", key.shown());
         }
     };
     for one in &objects.deployments {
         let spec = one.spec.template.spec.as_ref();
-        add("apps", "Deployment", &one.metadata, spec);
+        add("apps", "Deployment", &one.metadata, spec, Some(one.spec.replicas.unwrap_or(1)));
     }
     for one in &objects.stateful_sets {
         let spec = one.spec.template.spec.as_ref();
-        add("apps", "StatefulSet", &one.metadata, spec);
+        add("apps", "StatefulSet", &one.metadata, spec, Some(one.spec.replicas.unwrap_or(1)));
     }
     for one in &objects.daemon_sets {
         let spec = one.spec.template.spec.as_ref();
-        add("apps", "DaemonSet", &one.metadata, spec);
+        let wanted = one.status.as_ref().map(|status| status.desired_number_scheduled);
+        add("apps", "DaemonSet", &one.metadata, spec, wanted);
     }
     for one in &objects.cron_jobs {
         let job = one.spec.job_template.spec.as_ref();
-        add("batch", "CronJob", &one.metadata, job.and_then(|job| job.template.spec.as_ref()));
+        add("batch", "CronJob", &one.metadata, job.and_then(|job| job.template.spec.as_ref()), None);
     }
     for one in &objects.jobs {
-        // A Job made by a CronJob is one run of it, not something of its own.
-        if controller(&one.metadata).is_none_or(|owner| owner.kind != "CronJob") {
+        // A Job made by a CronJob is one run of it, not something of its own. One that is over does not run any more.
+        if controller(&one.metadata).is_none_or(|owner| owner.kind != "CronJob") && !is_over(one) {
             let spec = one.spec.as_ref().and_then(|spec| spec.template.spec.as_ref());
-            add("batch", "Job", &one.metadata, spec);
+            add("batch", "Job", &one.metadata, spec, None);
         }
     }
+}
+
+/// Whether a Job has done its work, or has given up.
+fn is_over(job: &Job) -> bool {
+    let conditions = job.status.iter().flat_map(|status| status.conditions.iter().flatten());
+    conditions.into_iter().any(|one| one.status == "True" && matches!(one.type_.as_str(), "Complete" | "Failed"))
+}
+
+/// Every workload with the labels of its pods. Network policies choose pods by them.
+fn labelled(objects: &Objects) -> Vec<Workload<'_>> {
+    fn one<'a>(
+        group: &str,
+        kind: &str,
+        meta: &'a ObjectMeta,
+        template: Option<&'a PodTemplateSpec>,
+    ) -> Option<Workload<'a>> {
+        Some(Workload {
+            id: Key::new(group, kind, meta).external_id(),
+            namespace: meta.namespace.as_deref()?,
+            labels: template?.metadata.as_ref()?.labels.as_ref()?,
+        })
+    }
+    let deployments = objects.deployments.iter();
+    let stateful_sets = objects.stateful_sets.iter();
+    let daemon_sets = objects.daemon_sets.iter();
+    let cron_jobs = objects.cron_jobs.iter();
+    deployments
+        .filter_map(|this| one("apps", "Deployment", &this.metadata, Some(&this.spec.template)))
+        .chain(stateful_sets.filter_map(|this| one("apps", "StatefulSet", &this.metadata, Some(&this.spec.template))))
+        .chain(daemon_sets.filter_map(|this| one("apps", "DaemonSet", &this.metadata, Some(&this.spec.template))))
+        .chain(cron_jobs.filter_map(|this| {
+            let job = this.spec.job_template.spec.as_ref();
+            one("batch", "CronJob", &this.metadata, job.map(|job| &job.template))
+        }))
+        .collect()
+}
+
+/// Every namespace with its labels.
+fn named(objects: &Objects) -> Vec<Place<'_>> {
+    let places = objects.namespaces.iter().filter_map(|one| {
+        let meta = &one.metadata;
+        Some(Place { name: meta.name.as_deref()?, labels: meta.labels.as_ref()? })
+    });
+    places.collect()
+}
+
+/// Something in the middle of an owner chain. It says who is above it, and is only stored when nobody is.
+fn is_between(key: &Key) -> bool {
+    matches!((key.group.as_str(), key.kind.as_str()), ("apps", "ReplicaSet") | ("batch", "Job"))
 }
 
 /// Adds every pod to the top of its owner chain. Returns the group of every pod, by `namespace/name`.
 fn pods(objects: &Objects, build: &mut Builder) -> HashMap<String, String> {
     let mut parents: HashMap<Key, Key> = HashMap::new();
+    let mut read: HashSet<Key> = HashSet::new();
     let owned = objects
         .replica_sets
         .iter()
         .map(|one| ("apps", "ReplicaSet", &one.metadata))
         .chain(objects.jobs.iter().map(|one| ("batch", "Job", &one.metadata)));
     for (group, kind, meta) in owned {
+        let key = Key::new(group, kind, meta);
         if let Some(owner) = controller(meta) {
-            parents
-                .insert(Key::new(group, kind, meta), Key::owner(owner, meta.namespace.as_deref().unwrap_or_default()));
+            parents.insert(key.clone(), Key::owner(owner, meta.namespace.as_deref().unwrap_or_default()));
         }
+        read.insert(key);
     }
 
     let mut home = HashMap::new();
@@ -270,6 +413,11 @@ fn pods(objects: &Objects, build: &mut Builder) -> HashMap<String, String> {
                 None => break,
             }
         }
+        if top.as_ref().is_some_and(|top| is_between(top) && !read.contains(top)) {
+            // Every kind is read on its own, so a pod can arrive before the ReplicaSet that made it. Until then nobody
+            // knows where it belongs. Taking the ReplicaSet for a workload would leave a building that never existed.
+            continue;
+        }
         let spec = pod.spec.as_ref();
         // A node starts some pods by itself. They do not belong to the node.
         let group = match top.filter(|top| top.kind != "Node") {
@@ -278,6 +426,7 @@ fn pods(objects: &Objects, build: &mut Builder) -> HashMap<String, String> {
                 if !build.assets.contains_key(&id) {
                     // Something we do not read, or were not allowed to read, still owns this pod.
                     build.group(&top, &ObjectMeta::default(), technology(spec));
+                    build.wants(&id, None);
                 }
                 let member = SnapshotAsset {
                     external_id: key.external_id(),
@@ -311,6 +460,8 @@ fn services(objects: &Objects, home: &HashMap<String, String>, build: &mut Build
         let spec = service.spec.as_ref();
         let kind = spec.and_then(|spec| spec.type_.as_deref());
         let id = build.group(&key, &service.metadata, None);
+        let inside = spec.into_iter().flat_map(|spec| spec.cluster_ips.iter().flatten().chain(&spec.external_name));
+        build.reached_at(&id, inside.map(String::as_str));
         if kind == Some("ExternalName")
             && let Some(asset) = build.assets.get_mut(&id)
         {
@@ -322,6 +473,10 @@ fn services(objects: &Objects, home: &HashMap<String, String>, build: &mut Build
             if let Some(asset) = build.assets.get_mut(&front_id) {
                 KnownType::LoadBalancer.id().clone_into(&mut asset.asset_type);
             }
+            let balancer = service.status.as_ref().and_then(|status| status.load_balancer.as_ref());
+            let points = balancer.into_iter().flat_map(|balancer| balancer.ingress.iter().flatten());
+            let outside = points.flat_map(|point| point.hostname.iter().chain(&point.ip));
+            build.reached_at(&front_id, outside.map(String::as_str));
             let ports = spec.into_iter().flat_map(|spec| spec.ports.iter().flatten());
             let ports: Vec<String> = ports
                 .take(3)
@@ -365,6 +520,7 @@ fn ingresses(objects: &Objects, build: &mut Builder) {
         let key = Key::new("networking.k8s.io", "Ingress", &ingress.metadata);
         let id = build.group(&key, &ingress.metadata, None);
         let Some(spec) = &ingress.spec else { continue };
+        build.reached_at(&id, spec.rules.iter().flatten().filter_map(|rule| rule.host.as_deref()));
         let paths = spec
             .rules
             .iter()
@@ -403,12 +559,15 @@ fn list<'a>(value: &'a Value, key: &str) -> &'a [Value] {
 fn gateways(objects: &Objects, build: &mut Builder) {
     let gateway_id = |namespace: &str, name: &str| format!("{GATEWAY_API}/Gateway/{namespace}/{name}");
     for gateway in &objects.gateways {
-        build.group(&Key::new(GATEWAY_API, "Gateway", &gateway.metadata), &gateway.metadata, None);
+        let id = build.group(&Key::new(GATEWAY_API, "Gateway", &gateway.metadata), &gateway.metadata, None);
+        let points = gateway.data.get("status").map(|status| list(status, "addresses")).unwrap_or_default();
+        build.reached_at(&id, points.iter().filter_map(|point| text(point, "value")));
     }
     for route in &objects.http_routes {
         let key = Key::new(GATEWAY_API, "HTTPRoute", &route.metadata);
         let id = build.group(&key, &route.metadata, None);
         let Some(spec) = route.data.get("spec") else { continue };
+        build.reached_at(&id, list(spec, "hostnames").iter().filter_map(Value::as_str));
         for parent in
             list(spec, "parentRefs").iter().filter(|parent| text(parent, "kind").is_none_or(|kind| kind == "Gateway"))
         {
@@ -431,7 +590,7 @@ fn gateways(objects: &Objects, build: &mut Builder) {
 /// Forgets what we never use, as soon as it arrives.
 pub mod forget {
     use k8s_openapi::{
-        api::core::v1::{Container, PodSpec},
+        api::core::v1::{Container, PodSpec, PodStatus, PodTemplateSpec, Volume},
         apimachinery::pkg::apis::meta::v1::ObjectMeta,
     };
 
@@ -440,16 +599,37 @@ pub mod forget {
         meta.managed_fields = None;
     }
 
+    /// Keeps the labels of the pods too.
+    pub fn template(template: Option<&mut PodTemplateSpec>) {
+        let Some(template) = template else { return };
+        if let Some(meta) = &mut template.metadata {
+            self::meta(meta);
+        }
+        pod(template.spec.as_mut());
+    }
+
+    /// Keeps the images, the claims, and the node. A large cluster has many thousand pods, so this also saves memory.
     pub fn pod(spec: Option<&mut PodSpec>) {
         let Some(spec) = spec else { return };
-        spec.ephemeral_containers = None;
-        spec.init_containers = None;
-        for container in &mut spec.containers {
-            *container = Container {
-                name: std::mem::take(&mut container.name),
-                image: container.image.take(),
-                ..Container::default()
-            };
-        }
+        let old = std::mem::take(spec);
+        let container = |old: Container| Container { name: old.name, image: old.image, ..Container::default() };
+        let claims = old.volumes.into_iter().flatten().filter(|volume| volume.persistent_volume_claim.is_some());
+        let claims = claims.map(|old| Volume {
+            name: old.name,
+            persistent_volume_claim: old.persistent_volume_claim,
+            ..Volume::default()
+        });
+        *spec = PodSpec {
+            containers: old.containers.into_iter().map(container).collect(),
+            volumes: Some(claims.collect()),
+            node_name: old.node_name,
+            ..PodSpec::default()
+        };
+    }
+
+    /// Keeps whether it has finished.
+    pub fn status(status: Option<&mut PodStatus>) {
+        let Some(status) = status else { return };
+        *status = PodStatus { phase: status.phase.take(), ..PodStatus::default() };
     }
 }

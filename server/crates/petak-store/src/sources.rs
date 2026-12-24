@@ -1,10 +1,14 @@
 //! Where assets come from, and how the last syncs went.
 
-use petak_core::ids::SourceId;
+use petak_core::{ids::SourceId, sync::is_quiet};
 use serde_json::{Value, json};
 use time::OffsetDateTime;
 
-use crate::{Actor, Result, Store, StoreError, audit, raise_version};
+use crate::{
+    Actor, Result, Store, StoreError, audit,
+    owners::{self, Scope},
+    raise_version,
+};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SourceKind {
@@ -78,8 +82,17 @@ pub struct SourceRow {
     pub has_token: bool,
     pub accept_small: bool,
     pub created_at: OffsetDateTime,
-    pub assets: i64,
     pub last_run: Option<SyncRunRow>,
+    /// When the last two good syncs finished, the newest first.
+    pub heard: Vec<OffsetDateTime>,
+}
+
+impl SourceRow {
+    /// When a collector that used to send all the time was last heard, if it has stopped. What it said is old by now.
+    pub fn quiet_since(&self, now: OffsetDateTime) -> Option<OffsetDateTime> {
+        let is_quiet = self.kind == SourceKind::Kubernetes && is_quiet(&self.heard, now);
+        self.heard.first().copied().filter(|_| is_quiet)
+    }
 }
 
 pub(crate) fn problems(value: Value) -> Vec<String> {
@@ -91,9 +104,10 @@ impl Store {
         sqlx::query!(
             r#"SELECT s.id AS "id!", s.kind AS "kind!", s.name AS "name!", s.token_hash IS NOT NULL AS "has_token!",
                       s.accept_small AS "accept_small!", s.created_at AS "created_at!",
-                      (SELECT count(*) FROM assets a WHERE a.source_id = s.id AND a.missing_since IS NULL) AS "assets!",
                       r.id AS "run_id?", r.status AS "status?", r.started_at AS "started_at?", r.finished_at AS "finished_at?",
-                      r.seen AS "seen?", r.added AS "added?", r.missing AS "missing?", r.problems AS "problems?"
+                      r.seen AS "seen?", r.added AS "added?", r.missing AS "missing?", r.problems AS "problems?",
+                      ARRAY(SELECT finished_at FROM sync_runs WHERE source_id = s.id AND status IN ('complete', 'partial')
+                            ORDER BY started_at DESC, id DESC LIMIT 2) AS "heard!"
                FROM sources s
                LEFT JOIN LATERAL (
                    SELECT * FROM sync_runs WHERE source_id = s.id ORDER BY started_at DESC, id DESC LIMIT 1
@@ -124,8 +138,8 @@ impl Store {
                 has_token: row.has_token,
                 accept_small: row.accept_small,
                 created_at: row.created_at,
-                assets: row.assets,
                 last_run,
+                heard: row.heard,
             })
         })
         .collect()
@@ -172,6 +186,34 @@ impl Store {
         audit(&mut tx, actor, "source_created", &id.to_string(), None, Some(after), now).await?;
         tx.commit().await?;
         Ok(id.into())
+    }
+
+    /// Rules that name this source go on naming it. Whatever other rules say is worked out again.
+    pub async fn rename_source(&self, id: SourceId, name: &str, actor: Actor, now: OffsetDateTime) -> Result<()> {
+        let mut tx = self.begin().await?;
+        let old = sqlx::query_scalar!("SELECT name FROM sources WHERE id = $1 FOR UPDATE", id.0)
+            .fetch_optional(&mut *tx)
+            .await?
+            .ok_or(StoreError::NotFound)?;
+        if old == name {
+            return Ok(());
+        }
+        sqlx::query!("UPDATE sources SET name = $2 WHERE id = $1", id.0, name).execute(&mut *tx).await?;
+        sqlx::query!(
+            "UPDATE team_rules
+             SET patterns = ARRAY(SELECT CASE WHEN lower(one) = lower($1) THEN $2 ELSE one END
+                                  FROM unnest(patterns) WITH ORDINALITY AS p(one, place) ORDER BY place)
+             WHERE field = 'source' AND lower($1) IN (SELECT lower(one) FROM unnest(patterns) AS one)",
+            old,
+            name
+        )
+        .execute(&mut *tx)
+        .await?;
+        owners::work_out(&mut tx, Scope::Source(id), true, now).await?;
+        let (before, after) = (json!({ "name": old }), json!({ "name": name }));
+        audit(&mut tx, actor, "source_renamed", &id.to_string(), Some(before), Some(after), now).await?;
+        raise_version(&mut tx).await?;
+        Ok(tx.commit().await?)
     }
 
     /// The old token stops working at once.

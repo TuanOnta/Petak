@@ -6,6 +6,7 @@ mod common;
 use common::{Demo, list, strings, text};
 use petak_core::{
     city::{NOBODY_SLOT, Place},
+    graph::{FlowIx, Ix, TeamIx},
     impact::{Start, Walker},
     routes,
     suggest::Suggester,
@@ -69,6 +70,42 @@ fn teams_to_call_come_nearest_first() {
         .collect();
     assert_eq!(teams[0], ("Payment".to_owned(), 1, 2));
     assert!(teams.windows(2).all(|pair| (pair[0].1, usize::MAX - pair[0].2) <= (pair[1].1, usize::MAX - pair[1].2)));
+}
+
+#[test]
+fn a_failure_goes_from_team_to_team() {
+    let demo = Demo::load();
+    let name = |team: Option<TeamIx>| {
+        team.map_or("nobody".to_owned(), |ix| demo.graph.team(ix).expect("a team").name.to_string())
+    };
+    let ways = |starts: &[&str]| -> Vec<String> {
+        let starts: Vec<Ix> = starts.iter().map(|name| demo.at(name)).collect();
+        let crossings = demo.graph.crossings(&starts, &demo.graph.impact_of_all(&starts));
+        let flow = |ix: &FlowIx| demo.graph.flow(*ix).expect("a flow").name.to_string();
+        crossings
+            .iter()
+            .map(|way| {
+                let flows: Vec<String> = way.flows.iter().map(flow).collect();
+                format!("{} {} > {} ({})", way.distance, name(way.from), name(way.to), flows.join(", "))
+            })
+            .collect()
+    };
+    assert_eq!(
+        ways(&["legacy-fraud-vm"]),
+        [
+            "0 nobody > Payment (Payment)",
+            "2 Payment > Merchant (Checkout)",
+            // The connections to Platform are on two flows, and only this one ends at the server.
+            "2 Payment > Platform (Payment)",
+            "5 Merchant > Mobile (Checkout, Search)",
+        ]
+    );
+    assert_eq!(
+        ways(&["redis-session", "kafka-events"]),
+        ["0 Data > Payment (Checkout, Payment)", "2 Payment > Platform (Checkout, Payment)"]
+    );
+    // Nothing needs it, so its failure stays where it is.
+    assert!(ways(&["lb-public"]).is_empty());
 }
 
 #[test]

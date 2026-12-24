@@ -34,6 +34,35 @@ test.describe('an editor', () => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('1 asset has no owner');
   });
 
+  test('says what software calls', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('link', { name: 'Say what 1 application calls' }).click();
+    await expect(page.getByText('Known for 14 of 15')).toBeVisible();
+    const row = page.getByRole('row', { name: /^push/ });
+    await row.getByRole('button', { name: 'push calls nothing' }).click();
+    await expect(page.getByText('Known for 15 of 15')).toBeVisible();
+    await row.getByRole('button', { name: 'Undo' }).click();
+    await expect(page.getByText('Known for 14 of 15')).toBeVisible();
+
+    // One after the other, without touching the mouse again.
+    await row.getByRole('button', { name: 'Choose what push calls' }).click();
+    const calls = row.getByRole('list', { name: 'What push calls' }).getByRole('listitem');
+    await page.keyboard.type('kafka-ev');
+    await expect(page.getByRole('option', { name: /^kafka-events/ })).toBeVisible();
+    await page.keyboard.press('Enter');
+    await expect(calls).toHaveText(['kafka-events']);
+    await page.keyboard.type('redis-s');
+    await page.keyboard.press('Enter');
+    await expect(calls).toHaveText(['kafka-events', 'redis-session']);
+    await page.keyboard.press('Escape');
+    // The row stays until the page is left, so that a mistake can be undone.
+    for (const name of ['kafka-events', 'redis-session']) {
+      await row.getByRole('button', { name: `push does not call ${name}` }).click();
+    }
+    await expect(calls).toHaveCount(0);
+    await expect(page.getByText('Known for 14 of 15')).toBeVisible();
+  });
+
   test('adds a connection, names a journey, and removes both', async ({ page, petak }) => {
     await page.goto(`/teams/${await petak.team('Payment')}?asset=${await petak.asset('notif')}`);
     await page.getByText('What we know about it').click();
@@ -117,7 +146,10 @@ test.describe('an admin', () => {
     await expect(page.getByRole('row')).toHaveCount(9);
     await page.getByRole('button', { name: 'Add a rule' }).click();
     await expect(page.getByText('Fill in every rule to see what they find.')).toBeVisible();
-    await page.getByLabel('What rule 9 looks at').selectOption('name');
+    // A label on a namespace counts for everything in it.
+    await page.getByLabel('What rule 9 looks at').selectOption({ label: 'Namespace label' });
+    await page.getByLabel('The label of rule 9').fill('team');
+    await page.getByLabel('What rule 9 looks at').selectOption({ label: 'Name' });
     await page.getByLabel(/^Values of rule 9/).fill('legacy-*');
     await page.getByLabel('Team of rule 9').fill('Old things');
     await expect(page.getByRole('row').nth(9)).toContainText('1');
@@ -155,6 +187,104 @@ test.describe('an admin', () => {
     await row.getByRole('button', { name: 'Delete' }).click();
     await row.getByRole('button', { name: 'Delete it' }).click();
     await expect(page.getByRole('row', { name: /Test cluster/ })).toHaveCount(0);
+  });
+
+  test('tells two clusters with the same names apart, and gives one another name', async ({
+    page,
+    playwright,
+    baseURL,
+  }) => {
+    const headers = { origin: baseURL ?? '' };
+    const here = (id: string) => ({ here: id });
+    const asset = (externalId: string, type: string, parent?: string) => ({
+      externalId,
+      type,
+      name: parent ? 'twin-app-7d9f8b6c5d-x2x9k' : 'twin-app',
+      namespace: 'twins',
+      ...(parent ? { parent } : {}),
+    });
+    const assets = [asset('app', 'deployment'), asset('pod', 'pod', 'app'), asset('svc', 'kubernetes-service')];
+    const edges = [{ from: here('svc'), to: here('app'), kind: 'calls' }];
+    const sources: string[] = [];
+    for (const name of ['Twin A', 'Twin B']) {
+      const made = await (
+        await page.request.post('/api/sources', { headers, data: { kind: 'kubernetes', name } })
+      ).json();
+      sources.push(made.id);
+      const collector = await playwright.request.newContext({
+        extraHTTPHeaders: { authorization: `Bearer ${made.token}` },
+        storageState: { cookies: [], origins: [] },
+      });
+      const sent = await collector.post(`${baseURL}/api/ingest/snapshot`, { data: { complete: true, assets, edges } });
+      expect(sent.ok()).toBe(true);
+      await collector.dispose();
+    }
+
+    // The link in an alert opens the right one, because the alert says which cluster it is about.
+    const alert = encodeURIComponent('cluster="twin-b", namespace="twins", pod="twin-app-7d9f8b6c5d-kq7zt"');
+    await page.goto(`/open?q=${alert}`);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('twin-app is holding up 1 asset');
+    await expect(page.getByText('This is the one in Twin B.')).toBeVisible();
+    await page.getByRole('button', { name: 'Copy who to call' }).click();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('twin-app (Twin B) is down.');
+    // Without that, both are offered.
+    await page.goto('/?q=twin-app');
+    await expect(page.getByRole('option', { name: /twin-app Deployment in Twin A/ })).toBeVisible();
+    await expect(page.getByRole('option', { name: /twin-app Deployment in Twin B/ })).toBeVisible();
+
+    await page.goto('/manage/sources');
+    await page
+      .getByRole('row', { name: /Twin B/ })
+      .getByRole('button', { name: 'Rename' })
+      .click();
+    await page.keyboard.press('Control+A');
+    await page.keyboard.type('Twin A');
+    await page.keyboard.press('Enter');
+    await expect(page.getByText('Another source already has this name.')).toBeVisible();
+    await page.getByRole('textbox', { name: 'New name of Twin B' }).fill('Twin EU');
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('textbox', { name: 'New name of Twin B' })).toHaveCount(0);
+    await expect(page.getByRole('row', { name: /Twin EU/ })).toBeVisible();
+    await page.goto('/open?q=twin-eu/twin-app');
+    await expect(page.getByText('This is the one in Twin EU.')).toBeVisible();
+
+    for (const id of sources) {
+      expect((await page.request.delete(`/api/sources/${id}`, { headers })).ok()).toBe(true);
+    }
+  });
+
+  test('adds a bot, which can ask and do nothing else', async ({ page, playwright, baseURL }) => {
+    await page.goto('/manage/bots');
+    await page.getByRole('button', { name: 'Add a bot' }).click();
+    await page.keyboard.type('Chat command');
+    await page.keyboard.press('Enter');
+    await page.getByRole('button', { name: 'Copy the command' }).click();
+    const command = await page.evaluate(() => navigator.clipboard.readText());
+    const [, token = '', address = ''] = command.match(/Bearer ([0-9a-f]{64})" "([^"]+)"$/) ?? [];
+    // Without the cookie of the person who made it.
+    const bot = await playwright.request.newContext({
+      extraHTTPHeaders: { authorization: `Bearer ${token}` },
+      storageState: { cookies: [], origins: [] },
+    });
+    const said = await bot.get(address);
+    expect(await said.text()).toContain('payment holds up 534 assets in 4 teams.');
+    expect((await bot.get(`${baseURL}/api/city`)).status()).toBe(401);
+
+    // People can try it here, and get the same words.
+    await page.getByRole('textbox', { name: 'What fails?' }).fill('pod/payment-7d9f8b6c5d-x2x9k');
+    await page.getByRole('button', { name: 'Ask' }).click();
+    await expect(page.getByText('Call Merchant (#team-merchant)')).toBeVisible();
+    await page.getByRole('textbox', { name: 'What fails?' }).fill('paymnet');
+    await page.keyboard.press('Enter');
+    await expect(page.getByText('Did you mean payment or payment-api?')).toBeVisible();
+
+    const row = page.getByRole('row', { name: /^Chat command/ });
+    await row.getByRole('button', { name: 'Remove' }).click();
+    await row.getByRole('button', { name: 'Remove it' }).click();
+    await expect(row).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Copy the command' })).toHaveCount(0);
+    expect((await bot.get(address)).status()).toBe(403);
+    await bot.dispose();
   });
 
   test('adds a person, who signs in and changes their password', async ({ page, browser, baseURL }) => {

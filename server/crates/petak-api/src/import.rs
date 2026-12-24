@@ -1,10 +1,18 @@
-//! Loads a CSV file from the command line.
+//! Loads a CSV file from the command line, and finds what its rows say about other sources.
 
-use std::{collections::BTreeSet, path::PathBuf};
+use std::{
+    collections::{BTreeSet, HashMap},
+    path::PathBuf,
+};
 
 use anyhow::{Context, bail};
 use clap::Args;
-use petak_collector::csv;
+use petak_collector::csv::{self, Found};
+use petak_core::{
+    graph::{Graph, Ix},
+    ids::{AssetId, SourceId},
+    refer::Lead,
+};
 use petak_store::{Actor, SourceKind, Store};
 
 use crate::app::now;
@@ -21,6 +29,25 @@ pub struct ImportArgs {
     check: bool,
 }
 
+/// Finds what a file means that is not in it: an ID that another source uses, or else a name. `ids` holds the first ones.
+pub fn elsewhere(graph: &Graph, ids: &[(String, AssetId)], source: SourceId) -> impl Fn(&str) -> Found {
+    let mut by_id: HashMap<&str, Vec<Ix>> = HashMap::new();
+    for (id, asset) in ids {
+        by_id.entry(id).or_default().extend(graph.find(*asset));
+    }
+    let asset = |ix: Ix| graph.group(ix).map_or(Found::Nothing, |group| Found::One(group.id));
+    move |text| match by_id.get(text).map(Vec::as_slice) {
+        Some([one]) => asset(*one),
+        // Two clusters can have the same ID, because it is made from the name.
+        Some(several @ [_, _, ..]) => Found::Several(graph.which(several)),
+        Some([]) | None => match graph.refer(text, Some(source)) {
+            Lead::To(ix) => asset(ix),
+            Lead::Several(all) => Found::Several(graph.which(&all)),
+            Lead::Nothing => Found::Nothing,
+        },
+    }
+}
+
 pub async fn run(store: &Store, args: ImportArgs) -> anyhow::Result<()> {
     let file = std::fs::read(&args.file).with_context(|| format!("cannot read {}", args.file.display()))?;
     let teams: BTreeSet<String> = store.teams().await?.into_iter().map(|team| team.name.to_lowercase()).collect();
@@ -35,9 +62,10 @@ pub async fn run(store: &Store, args: ImportArgs) -> anyhow::Result<()> {
         bail!("the source {} reads a cluster, not a file", args.source);
     }
     let rows = sheet.rows;
-    let nobody = petak_core::ids::SourceId(uuid::Uuid::nil());
-    let others = store.look_up(&sheet.unanswered(), known.unwrap_or(nobody)).await?;
-    let checked = sheet.check(&others);
+    let source = known.unwrap_or(SourceId(uuid::Uuid::nil()));
+    let ids = store.look_up(&sheet.unanswered(), source).await?;
+    let graph = Graph::build(store.load_graph().await?.input);
+    let checked = sheet.check(&elsewhere(&graph, &ids, source));
     println!("{} of {rows} rows are fine", checked.snapshot.assets.len());
     for problem in &checked.problems {
         println!("  row {}: {}", problem.row, problem.message);

@@ -1,0 +1,31 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT count(*) AS \"failed!\", max(at) AS last FROM audit_log\n               WHERE target = $1 AND action IN ('sign_in_failed', 'password_refused') AND at > $2\n                 AND at > coalesce((SELECT max(at) FROM audit_log WHERE target = $1 AND action = 'signed_in'), '-infinity')",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "failed!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "last",
+        "type_info": "Timestamptz",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "c442477987f7bb111bf36246ef87941c4f7447371e82117955490213b805f4e4"
+}

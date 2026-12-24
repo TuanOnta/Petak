@@ -1,0 +1,81 @@
+.side {
+  display: flex;
+  flex: 0 0 372px;
+  flex-direction: column;
+  gap: 20px;
+  min-height: 100vh;
+  padding: 32px 0 28px 28px;
+}
+
+.add {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.failing {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.failing li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 5px 4px 5px 12px;
+  border-radius: 10px;
+  background: var(--coral);
+  color: var(--deep);
+  font-weight: 800;
+  overflow-wrap: anywhere;
+  transition:
+    opacity 160ms ease,
+    transform 200ms var(--quick);
+}
+
+@starting-style {
+  .failing li {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+:global(:root[data-by="keyboard"]) .failing li {
+  transition: none;
+}
+
+.failing button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  color: var(--deep);
+}
+
+.answer {
+  font-size: 26px;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+.answer em {
+  color: var(--yellow);
+  font-style: normal;
+}
+
+.teams {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .failing button:hover {
+    background: rgb(28 15 112 / 14%);
+  }
+}

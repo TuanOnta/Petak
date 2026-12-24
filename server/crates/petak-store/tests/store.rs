@@ -8,11 +8,12 @@ use petak_core::{
     ids::{AssetId, SourceId, TeamId},
     impact::Start,
     owners::Field,
-    snapshot::{End, Evidence, Snapshot},
+    snapshot::{End, Evidence, Snapshot, SnapshotAsset},
     types::EdgeKind,
 };
 use petak_store::{
-    Actor, Assignment, MemberFilter, MemberPage, NewFlow, NewRule, SourceKind, Store, StoreError, SyncStatus,
+    Actor, Assignment, ChangeFilter, MemberFilter, MemberPage, NewEdge, NewFlow, NewRule, Reach, SourceKind, Store,
+    StoreError, SyncStatus,
 };
 use support::{Database, edge, group, member, snapshot};
 use time::{Duration, OffsetDateTime, macros::datetime};
@@ -54,8 +55,8 @@ async fn a_choice_by_a_person_survives_everything() {
     let db = Database::new().await;
     let store = &db.store;
     let (red, blue) = (
-        store.create_team("Red", None, CLI, NOW).await.unwrap(),
-        store.create_team("Blue", None, CLI, NOW).await.unwrap(),
+        store.create_team("Red", Reach::default(), CLI, NOW).await.unwrap(),
+        store.create_team("Blue", Reach::default(), CLI, NOW).await.unwrap(),
     );
     let cluster = source(store, "cluster").await;
     let all = || snapshot(vec![group("app", "apps"), member("pod", "app"), group("other", "apps")], Vec::new());
@@ -84,6 +85,10 @@ async fn a_choice_by_a_person_survives_everything() {
     store.sync(cluster, all(), NOW).await.unwrap();
     assert!(store.asset(app).await.unwrap().missing_since.is_none());
     assert_eq!(owner(store, app).await, chosen);
+    // Neither does any of it touch what people wrote down.
+    store.set_note(app, "Restart it once.", None, CLI, NOW).await.unwrap();
+    store.sync(cluster, all(), NOW).await.unwrap();
+    assert_eq!(store.note(app).await.unwrap().unwrap().text, "Restart it once.");
     // Without the choice, the rules decide again.
     store.assign(&[Assignment { asset: app, team: None }], CLI, NOW).await.unwrap();
     assert_eq!(owner(store, app).await, (Some(red), Some("rule".to_owned())));
@@ -125,6 +130,37 @@ async fn only_a_complete_sync_marks_something_missing() {
     assert_eq!(store.load_graph().await.unwrap().input.edges.len(), 0);
 }
 
+/// Without the permission to read Deployments, petak still learns from their pods that they exist. It learns nothing
+/// about their labels, and that must not cost anybody their owner.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_partial_sync_takes_nothing_away() {
+    let db = Database::new().await;
+    let store = &db.store;
+    let cluster = source(store, "cluster").await;
+    let app = |labels: &[(&str, &str)], technology: Option<&str>| {
+        let labels = labels.iter().map(|(key, value)| ((*key).to_owned(), (*value).to_owned())).collect();
+        petak_core::snapshot::SnapshotAsset { labels, technology: technology.map(str::to_owned), ..group("app", "x") }
+    };
+    store.sync(cluster, snapshot(vec![app(&[("team", "red")], Some("redis"))], Vec::new()), NOW).await.unwrap();
+    let red = store.create_team("Red", Reach::default(), CLI, NOW).await.unwrap();
+    let field = Field::Label { key: "team".to_owned() };
+    save_rules(store, vec![NewRule { field, ..rule(&["red"], red) }]).await;
+    let id = find(store, "app").await;
+    assert_eq!(owner(store, id).await.0, Some(red));
+
+    let half = Snapshot { complete: false, ..snapshot(vec![app(&[("tier", "web")], None)], Vec::new()) };
+    store.sync(cluster, half, NOW).await.unwrap();
+    let row = store.asset(id).await.unwrap();
+    assert_eq!(row.team, Some(red), "a missing permission took the owner away");
+    assert_eq!(row.labels, serde_json::json!({ "team": "red", "tier": "web" }));
+    assert_eq!(row.technology.map(|known| known.id()), Some("redis"));
+
+    // A complete sync knows better.
+    store.sync(cluster, snapshot(vec![app(&[], None)], Vec::new()), NOW).await.unwrap();
+    let row = store.asset(id).await.unwrap();
+    assert_eq!((row.team, row.labels, row.technology), (None, serde_json::json!({}), None));
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn far_fewer_assets_need_an_admin() {
     let db = Database::new().await;
@@ -155,8 +191,11 @@ async fn a_connection_by_a_person_survives_a_sync() {
     store.sync(cluster, all(), NOW).await.unwrap();
     let (a, b) = (find(store, "a").await, find(store, "b").await);
     let evidence = Evidence { found_in: Some("Added by Ana".to_owned()), ..Evidence::default() };
-    let id = store.add_edge(b, a, EdgeKind::Calls, &evidence, CLI, NOW).await.unwrap();
-    assert!(matches!(store.add_edge(b, a, EdgeKind::Calls, &evidence, CLI, NOW).await, Err(StoreError::Taken)));
+    let edge = |from, to| NewEdge { from, to, kind: EdgeKind::Calls, evidence: evidence.clone() };
+    let id = store.add_edges(&[edge(b, a)], CLI, NOW).await.unwrap()[0];
+    // All or nothing: the first of these two is new, and still it is not added.
+    assert!(matches!(store.add_edges(&[edge(a, b), edge(b, a)], CLI, NOW).await, Err(StoreError::Taken)));
+    assert_eq!(db.count("SELECT count(*) FROM edges WHERE source_id IS NULL").await, 1);
     store.sync(cluster, all(), NOW).await.unwrap();
     store.sync(cluster, snapshot(vec![group("a", "x"), group("b", "x")], Vec::new()), NOW).await.unwrap();
     let edges = store.load_graph().await.unwrap().input.edges;
@@ -210,6 +249,75 @@ async fn old_missing_things_are_removed_and_groups_stay() {
     assert_eq!(db.count("SELECT count(*) FROM assets").await, 3);
 }
 
+/// Clusters start tasks all day long. Without this, every one of them would stay on the map forever.
+#[tokio::test(flavor = "multi_thread")]
+async fn tasks_go_away_by_themselves_unless_they_matter_to_someone() {
+    let db = Database::new().await;
+    let store = &db.store;
+    let cluster = source(store, "cluster").await;
+    let of = |name: &str, kind: &str| SnapshotAsset { asset_type: kind.to_owned(), ..group(name, "x") };
+    let stay = || ["app", "front", "other"].map(|name| group(name, "x")).to_vec();
+    let tasks = ["build-1", "legacy-pod", "noted-pod", "owned-pod", "calling-pod"].map(|name| of(name, "pod"));
+    let more = [of("migrate", "job"), of("pipeline-x2x9k", "PipelineRun"), of("worker", "deployment")];
+    let all = [stay(), tasks.to_vec(), more.to_vec()].concat();
+    // Something in the cluster calls this one, so it is no task, whatever it looks like.
+    store.sync(cluster, snapshot(stay(), Vec::new()), NOW).await.unwrap();
+    let calls = vec![edge("front", "legacy-pod", EdgeKind::Calls)];
+    store.sync(cluster, snapshot(all, calls), NOW + Duration::minutes(1)).await.unwrap();
+    // Nobody can read about every task that starts. The others are news.
+    assert_eq!(db.count("SELECT count(*) FROM changes WHERE kind = 'asset_added'").await, 2);
+
+    let team = store.create_team("Red", Reach::default(), CLI, NOW).await.unwrap();
+    let (owned, noted) = (find(store, "owned-pod").await, find(store, "noted-pod").await);
+    store.assign(&[Assignment { asset: owned, team: Some(team) }], CLI, NOW).await.unwrap();
+    store.set_note(noted, "Start it again by hand.", None, CLI, NOW).await.unwrap();
+    let (from, to) = (find(store, "calling-pod").await, find(store, "app").await);
+    let call = NewEdge { from, to, kind: EdgeKind::Calls, evidence: Evidence::default() };
+    store.add_edges(&[call], CLI, NOW).await.unwrap();
+
+    let left = async |after: Duration| {
+        // Far fewer groups than before, but only tasks are gone, and that is normal.
+        let done = store.sync(cluster, snapshot(stay(), Vec::new()), NOW + after).await.unwrap();
+        assert!(done.complete, "{:?}", done.problems);
+        let graph = Graph::build(store.load_graph().await.unwrap().input);
+        graph.groups().filter(|(_, one)| one.is_missing()).map(|(_, one)| one.name.to_string()).collect::<Vec<_>>()
+    };
+    let matter = ["calling-pod", "legacy-pod", "noted-pod", "owned-pod"];
+    // A kind that petak does not know may come back.
+    assert_eq!(left(Duration::hours(1)).await, [&matter[..], &["pipeline-x2x9k", "worker"]].concat());
+    assert_eq!(left(Duration::days(9)).await, [&matter[..], &["worker"]].concat());
+
+    // The rest waits for an admin.
+    let before = NOW + Duration::days(1);
+    assert_eq!(store.remove_all_missing(before, CLI, NOW).await.unwrap(), 5);
+    assert_eq!(store.remove_all_missing(before, CLI, NOW).await.unwrap(), 0);
+    assert_eq!(db.count("SELECT count(*) FROM assets").await, 3);
+}
+
+/// A collector sends a snapshot every few minutes, for years.
+#[tokio::test(flavor = "multi_thread")]
+async fn old_syncs_are_forgotten_but_never_the_last_good_one() {
+    let db = Database::new().await;
+    let store = &db.store;
+    let (cluster, file) = (source(store, "cluster").await, source(store, "file").await);
+    let all = || snapshot(vec![group("a", "x")], Vec::new());
+    store.sync(file, all(), NOW).await.unwrap();
+    for day in [0, 10, 20] {
+        store.sync(cluster, all(), NOW + Duration::days(day)).await.unwrap();
+    }
+    let runs = async |of: SourceId| db.count(&format!("SELECT count(*) FROM sync_runs WHERE source_id = '{of}'")).await;
+    assert_eq!(runs(cluster).await, 3);
+    store.sync(cluster, all(), NOW + Duration::days(105)).await.unwrap();
+    assert_eq!(runs(cluster).await, 2);
+    // Without its last good sync, the next file would look like the first one, and nothing in it like news.
+    store
+        .sync(file, snapshot(vec![group("a", "x"), group("b", "x")], Vec::new()), NOW + Duration::days(200))
+        .await
+        .unwrap();
+    assert_eq!(runs(file).await, 1);
+    assert_eq!(store.changes(&ChangeFilter::default(), 10).await.unwrap()[0].kind, "asset_added");
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn news_is_written_once_per_group_and_never_for_the_first_sync() {
     let db = Database::new().await;
@@ -221,9 +329,10 @@ async fn news_is_written_once_per_group_and_never_for_the_first_sync() {
         assets
     };
     store.sync(cluster, snapshot(index(12), Vec::new()), NOW).await.unwrap();
-    assert_eq!(store.changes(10).await.unwrap().len(), 0);
+    assert_eq!(store.changes(&ChangeFilter::default(), 10).await.unwrap().len(), 0);
     store.sync(cluster, snapshot(index(11), vec![edge("web", "index", EdgeKind::Calls)]), NOW).await.unwrap();
-    let mut kinds: Vec<String> = store.changes(10).await.unwrap().into_iter().map(|change| change.kind).collect();
+    let mut kinds: Vec<String> =
+        store.changes(&ChangeFilter::default(), 10).await.unwrap().into_iter().map(|change| change.kind).collect();
     kinds.sort();
     assert_eq!(kinds, ["edge_added", "members_missing"]);
     let id = find(store, "index").await;
@@ -276,10 +385,13 @@ async fn members_come_in_pages_in_both_directions() {
     let back = store.members(app, &all, &MemberPage::Before(start.search_name.clone(), start.id), 10).await.unwrap();
     assert_eq!(names(&back), names(&first));
     assert_eq!(store.count_members(app, &all, Some((start.search_name.as_str(), start.id))).await.unwrap(), (25, 10));
-    let on_node = MemberFilter { words: vec!["node".to_owned(), "02".to_owned()], only_missing: false };
+    let on_node = MemberFilter { words: vec!["node".to_owned(), "02".to_owned()], missing: None };
     assert_eq!(store.count_members(app, &on_node, None).await.unwrap().0, 12);
-    let missing = MemberFilter { only_missing: true, ..MemberFilter::default() };
-    assert_eq!(store.members(app, &missing, &MemberPage::First, 10).await.unwrap().len(), 0);
+    for (missing, some) in [(true, 0), (false, 25)] {
+        let filter = MemberFilter { missing: Some(missing), ..MemberFilter::default() };
+        assert_eq!(store.members(app, &filter, &MemberPage::First, 50).await.unwrap().len(), some);
+        assert_eq!(store.count_members(app, &filter, None).await.unwrap().0, some as i64);
+    }
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -322,10 +434,11 @@ async fn a_file_can_point_to_assets_of_another_source() {
     store.sync(cluster, snapshot(vec![group("payment", "x")], Vec::new()), NOW).await.unwrap();
     let found = store.look_up(&["payment".to_owned(), "nobody".to_owned()], file).await.unwrap();
     assert_eq!(found.len(), 1);
+    assert_eq!(found[0].0, "payment");
     assert_eq!(store.look_up(&["payment".to_owned()], cluster).await.unwrap().len(), 0);
     let mut call = edge("x", "vm", EdgeKind::Calls);
-    call.from = End::Other(found[0].2);
-    let team = store.create_team("Payment", None, CLI, NOW).await.unwrap();
+    call.from = End::Other(found[0].1);
+    let team = store.create_team("Payment", Reach::default(), CLI, NOW).await.unwrap();
     let mut vm = group("vm", "y");
     vm.team = Some("PAYMENT".to_owned());
     store.sync(file, snapshot(vec![vm], vec![call]), NOW).await.unwrap();
@@ -342,16 +455,16 @@ async fn teams_keep_their_place_and_never_take_the_one_without_an_owner() {
     let db = Database::new().await;
     let store = &db.store;
     for number in 0..10 {
-        store.create_team(&format!("team {number}"), None, CLI, NOW).await.unwrap();
+        store.create_team(&format!("team {number}"), Reach::default(), CLI, NOW).await.unwrap();
     }
     let slots: Vec<Option<i32>> = store.teams().await.unwrap().iter().map(|team| team.city_slot).collect();
     assert_eq!(slots, [0, 1, 2, 3, 4, 5, 6, 7, 9, 10].map(Some));
     let third = store.teams().await.unwrap()[2].id;
     store.delete_team(third, CLI, NOW).await.unwrap();
-    store.create_team("new", None, CLI, NOW).await.unwrap();
+    store.create_team("new", Reach::default(), CLI, NOW).await.unwrap();
     let new = store.teams().await.unwrap().into_iter().find(|team| team.name == "new").unwrap();
     assert_eq!(new.city_slot, Some(2));
-    assert!(matches!(store.create_team("NEW", None, CLI, NOW).await, Err(StoreError::Taken)));
+    assert!(matches!(store.create_team("NEW", Reach::default(), CLI, NOW).await, Err(StoreError::Taken)));
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -360,7 +473,7 @@ async fn rules_are_saved_as_a_whole_and_keep_their_order() {
     let store = &db.store;
     let cluster = source(store, "cluster").await;
     store.sync(cluster, snapshot(vec![group("a", "pay-prod"), group("b", "web")], Vec::new()), NOW).await.unwrap();
-    let red = store.create_team("Red", None, CLI, NOW).await.unwrap();
+    let red = store.create_team("Red", Reach::default(), CLI, NOW).await.unwrap();
     store
         .save_rules(
             &["Blue".to_owned(), "RED".to_owned()],
@@ -441,15 +554,15 @@ async fn wrong_passwords_are_counted_until_one_is_right() {
     let ana = store.create_user("ana@example.com", "Ana", "admin", "x", CLI, NOW).await.unwrap();
     let day = NOW - Duration::days(1);
     for minute in 0..3 {
-        store.record_failed_sign_in("ana@example.com", NOW + Duration::minutes(minute)).await.unwrap();
+        store.record_wrong_password("ana@example.com", CLI, NOW + Duration::minutes(minute)).await.unwrap();
     }
-    assert_eq!(store.failed_sign_ins("ana@example.com", day).await.unwrap(), (3, Some(NOW + Duration::minutes(2))));
-    assert_eq!(store.failed_sign_ins("someone@example.com", day).await.unwrap(), (0, None));
+    assert_eq!(store.wrong_passwords("ana@example.com", day).await.unwrap(), (3, Some(NOW + Duration::minutes(2))));
+    assert_eq!(store.wrong_passwords("someone@example.com", day).await.unwrap(), (0, None));
     store
         .start_session(ana, "ana@example.com", "hash", NOW + Duration::minutes(3), NOW + Duration::hours(12))
         .await
         .unwrap();
-    assert_eq!(store.failed_sign_ins("ana@example.com", day).await.unwrap().0, 0);
+    assert_eq!(store.wrong_passwords("ana@example.com", day).await.unwrap().0, 0);
     store.set_password(ana, "y", CLI, NOW).await.unwrap();
     assert!(store.session("hash", NOW + Duration::minutes(4)).await.unwrap().is_none());
 }

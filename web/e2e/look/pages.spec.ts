@@ -1,7 +1,7 @@
 // Every page, at both sizes: it fits, it is accessible, and it works with the keyboard.
 
 import AxeBuilder from '@axe-core/playwright';
-import { expect, type Petak, test } from '../petak';
+import { expect, type Petak, settled, test } from '../petak';
 
 const PAGES: readonly (readonly [string, (petak: Petak) => Promise<string> | string])[] = [
   ['home', () => '/'],
@@ -22,16 +22,26 @@ const PAGES: readonly (readonly [string, (petak: Petak) => Promise<string> | str
     'routes',
     async (petak) => `/routes?from=${await petak.asset('lb-public')}&to=${await petak.asset('pg-transactions')}`,
   ],
+  ['changes', () => '/changes'],
+  ['weak spots', () => '/weak-spots'],
+  ['calls', () => '/calls'],
+  ['what if', () => '/what-if'],
+  [
+    'what if several fail',
+    async (petak) => `/what-if?fail=${await petak.asset('legacy-fraud-vm')},${await petak.asset('redis-session')}`,
+  ],
   ['route picker', async (petak) => `/routes?from=${await petak.asset('lb-public')}`],
   ['no owner', () => '/no-owner'],
   ['setup', () => '/setup'],
   ['setup with a file', () => '/setup?kind=csv'],
   ['setup of teams', () => '/setup/teams'],
   ['sources', () => '/manage/sources'],
+  ['missing', () => '/manage/missing'],
   ['rules', () => '/manage/rules'],
   ['manage teams', () => '/manage/teams'],
   ['flows', () => '/manage/flows'],
   ['people', () => '/manage/people'],
+  ['bots', () => '/manage/bots'],
   ['history', () => '/manage/history'],
   ['account', () => '/manage/account'],
 ];
@@ -49,7 +59,7 @@ for (const [width, height] of [
         await page.goto(await pathOf(petak));
         await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
         await expect(page.getByRole('status').filter({ hasText: /Loading|Drawing|Looking|Opening/ })).toHaveCount(0);
-        await page.waitForTimeout(450);
+        await settled(page);
 
         const sideways = await page.evaluate(
           () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
@@ -108,6 +118,47 @@ test('the search works without a mouse', async ({ page }) => {
   await expect(page.getByRole('option')).toHaveCount(0);
   await page.keyboard.type('nothing like this');
   await expect(page.getByText('Nothing matches “nothing like this”')).toBeVisible();
+});
+
+test('everything can be found from everywhere', async ({ page, petak }) => {
+  await page.goto(`/teams/${await petak.team('Payment')}?asset=${await petak.asset('refund')}`);
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('refund');
+  await page.goto('/manage/flows');
+  await expect(page.getByRole('heading', { name: 'Flows', level: 2 })).toBeVisible();
+  await page.keyboard.press('Control+k');
+  const field = page.getByRole('combobox', { name: 'Find anything' });
+  await expect(field).toBeFocused();
+  await page.keyboard.type('legacy fraud');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('legacy-fraud-vm');
+  await expect(field).toHaveCount(0);
+
+  // A slash opens it too, but not while someone types into a field.
+  await page.getByRole('link', { name: 'Routes', exact: true }).click();
+  await page.keyboard.type('a/b');
+  await expect(field).toHaveCount(0);
+  await page.getByRole('heading', { name: 'How does one asset reach another?' }).click();
+  await page.keyboard.press('/');
+  const options = page.getByRole('dialog', { name: 'Find anything' }).getByRole('option');
+  await expect(options.first()).toContainText('legacy-fraud-vm');
+  await page.keyboard.type('weak');
+  await expect(options.filter({ hasText: 'Where one failure is enough' })).toBeVisible();
+  const { violations } = await new AxeBuilder({ page }).include('dialog').analyze();
+  expect(violations.map(({ id }) => id)).toEqual([]);
+  await page.keyboard.press('Escape');
+  await expect(field).toHaveCount(0);
+});
+
+test('nothing moves when someone works with the keyboard', async ({ page, petak }) => {
+  await page.goto(`/teams/${await petak.team('Payment')}`);
+  await page.getByRole('button', { name: /^payment, 96 pods/ }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('payment');
+  const moving = await page.evaluate(() =>
+    document.getAnimations().map((one) => (one instanceof CSSAnimation ? one.animationName : 'a transition')),
+  );
+  // Only the dashes. They say where a failure goes, and they never move anything else. Colours may still fade.
+  expect(moving.filter((name) => name !== 'a transition' && !name.includes('run'))).toEqual([]);
 });
 
 test('nothing moves for people who do not want that', async ({ page, petak }) => {

@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE team_rules\n             SET patterns = ARRAY(SELECT CASE WHEN lower(one) = lower($1) THEN $2 ELSE one END\n                                  FROM unnest(patterns) WITH ORDINALITY AS p(one, place) ORDER BY place)\n             WHERE field = 'source' AND lower($1) IN (SELECT lower(one) FROM unnest(patterns) AS one)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "cf2e749c801cf136d584cee11587fde47d7dd3f0c40340d90a00ec9a23dac7d1"
+}

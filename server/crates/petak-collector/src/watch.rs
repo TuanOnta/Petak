@@ -13,9 +13,9 @@ use k8s_openapi::{
     api::{
         apps::v1::{DaemonSet, Deployment, ReplicaSet, StatefulSet},
         batch::v1::{CronJob, Job},
-        core::v1::{Node, PersistentVolumeClaim, Pod, Service},
+        core::v1::{Namespace, Node, NodeStatus, PersistentVolumeClaim, Pod, Service},
         discovery::v1::EndpointSlice,
-        networking::v1::Ingress,
+        networking::v1::{Ingress, NetworkPolicy},
     },
     serde::de::DeserializeOwned,
 };
@@ -57,6 +57,12 @@ pub fn inside() -> Result<Client, ClusterError> {
     Ok(Client::try_from(Config::incluster()?)?)
 }
 
+const NAMESPACES: &str = "Namespaces";
+const POLICIES: &str = "NetworkPolicies";
+/// These only bring clues. The map is as complete without them, so a collector whose permissions are from before petak
+/// read them goes on as before.
+const OPTIONAL: [&str; 2] = [NAMESPACES, POLICIES];
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum State {
     Listing,
@@ -88,6 +94,7 @@ impl Progress {
 
 /// Everything petak follows in one cluster.
 pub struct Cluster {
+    client: Client,
     progress: Arc<Progress>,
     tasks: JoinSet<()>,
     deployments: Store<Deployment>,
@@ -102,6 +109,8 @@ pub struct Cluster {
     ingresses: Store<Ingress>,
     claims: Store<PersistentVolumeClaim>,
     nodes: Store<Node>,
+    policies: Store<NetworkPolicy>,
+    namespaces: Store<PartialObjectMeta<Namespace>>,
     /// Only when the Gateway API is installed.
     gateways: Option<Store<DynamicObject>>,
     http_routes: Option<Store<DynamicObject>>,
@@ -160,36 +169,39 @@ impl Cluster {
         let mut tasks = JoinSet::new();
         let gateway_api = gateway_api(&client).await?;
         let gateway = |kind: &str| {
-            gateway_api.as_deref().map(|version| {
-                ApiResource::from_gvk(&GroupVersionKind::gvk("gateway.networking.k8s.io", version, kind))
-            })
+            let (version, kinds) = gateway_api.as_ref()?;
+            // Only what is really installed. Waiting for the rest would hold up everything else forever.
+            kinds
+                .contains(kind)
+                .then(|| ApiResource::from_gvk(&GroupVersionKind::gvk("gateway.networking.k8s.io", version, kind)))
         };
         let mut start = Start { client: &client, progress: &progress, tasks: &mut tasks };
         let cluster = Self {
             deployments: start.typed("Deployments", |one: &mut Deployment| {
                 forget::meta(&mut one.metadata);
-                forget::pod(one.spec.template.spec.as_mut());
+                forget::template(Some(&mut one.spec.template));
             }),
             stateful_sets: start.typed("StatefulSets", |one: &mut StatefulSet| {
                 forget::meta(&mut one.metadata);
-                forget::pod(one.spec.template.spec.as_mut());
+                forget::template(Some(&mut one.spec.template));
             }),
             daemon_sets: start.typed("DaemonSets", |one: &mut DaemonSet| {
                 forget::meta(&mut one.metadata);
-                forget::pod(one.spec.template.spec.as_mut());
+                forget::template(Some(&mut one.spec.template));
             }),
             replica_sets: start.names("ReplicaSets"),
             cron_jobs: start.typed("CronJobs", |one: &mut CronJob| {
                 forget::meta(&mut one.metadata);
-                forget::pod(one.spec.job_template.spec.as_mut().and_then(|job| job.template.spec.as_mut()));
+                forget::template(one.spec.job_template.spec.as_mut().map(|job| &mut job.template));
             }),
             jobs: start.typed("Jobs", |one: &mut Job| {
                 forget::meta(&mut one.metadata);
-                forget::pod(one.spec.as_mut().and_then(|spec| spec.template.spec.as_mut()));
+                forget::template(one.spec.as_mut().map(|spec| &mut spec.template));
             }),
             pods: start.typed("Pods", |one: &mut Pod| {
                 forget::meta(&mut one.metadata);
                 forget::pod(one.spec.as_mut());
+                forget::status(one.status.as_mut());
             }),
             services: start.typed("Services", |one: &mut Service| forget::meta(&mut one.metadata)),
             endpoint_slices: start.typed("EndpointSlices", |one: &mut EndpointSlice| forget::meta(&mut one.metadata)),
@@ -199,14 +211,25 @@ impl Cluster {
             }),
             nodes: start.typed("Nodes", |one: &mut Node| {
                 forget::meta(&mut one.metadata);
-                one.status = None;
+                let addresses = one.status.take().and_then(|status| status.addresses);
+                one.status = Some(NodeStatus { addresses, ..NodeStatus::default() });
             }),
+            policies: start.typed(POLICIES, |one: &mut NetworkPolicy| forget::meta(&mut one.metadata)),
+            namespaces: start.names(NAMESPACES),
             gateways: gateway("Gateway").map(|kind| start.dynamic("Gateways", kind)),
             http_routes: gateway("HTTPRoute").map(|kind| start.dynamic("HTTPRoutes", kind)),
+            client: client.clone(),
             progress,
             tasks,
         };
         Ok(cluster)
+    }
+
+    /// Whether the cluster still answers. While it does not, everything here is old, and only the cluster knows what
+    /// has changed since then.
+    pub async fn answers(&self) -> Result<(), ClusterError> {
+        self.client.apiserver_version().await?;
+        Ok(())
     }
 
     /// Waits until every kind was listed or refused once.
@@ -246,9 +269,11 @@ impl Cluster {
             ingresses: read(&self.ingresses, "Ingresses", &refused),
             claims: read(&self.claims, "PersistentVolumeClaims", &refused),
             nodes: read(&self.nodes, "Nodes", &refused),
+            policies: read(&self.policies, POLICIES, &refused),
+            namespaces: read(&self.namespaces, NAMESPACES, &refused),
             gateways: self.gateways.as_ref().map(|all| read(all, "Gateways", &refused)).unwrap_or_default(),
             http_routes: self.http_routes.as_ref().map(|all| read(all, "HTTPRoutes", &refused)).unwrap_or_default(),
-            refused: refused.iter().map(|kind| (*kind).to_owned()).collect(),
+            refused: refused.iter().filter(|kind| !OPTIONAL.contains(kind)).map(|kind| (*kind).to_owned()).collect(),
         })
     }
 }
@@ -262,15 +287,13 @@ where
     if refused.contains(kind) { Vec::new() } else { store.state() }
 }
 
-/// The version of the Gateway API, when it is installed.
-async fn gateway_api(client: &Client) -> Result<Option<String>, ClusterError> {
-    let groups = client.list_api_groups().await?;
-    Ok(groups
-        .groups
-        .into_iter()
-        .find(|group| group.name == "gateway.networking.k8s.io")
-        .and_then(|group| group.preferred_version)
-        .map(|version| version.version))
+/// The version of the Gateway API and the kinds in it, when it is installed. A cluster can have only some of them.
+async fn gateway_api(client: &Client) -> Result<Option<(String, BTreeSet<String>)>, ClusterError> {
+    let groups = client.list_api_groups().await?.groups;
+    let group = groups.into_iter().find(|group| group.name == "gateway.networking.k8s.io");
+    let Some(version) = group.and_then(|group| group.preferred_version) else { return Ok(None) };
+    let resources = client.list_api_group_resources(&version.group_version).await?.resources;
+    Ok(Some((version.version, resources.into_iter().map(|resource| resource.kind).collect())))
 }
 
 struct Start<'a> {
@@ -300,7 +323,7 @@ impl Start<'_> {
         self.spawn(kind, events, Writer::new(()), strip)
     }
 
-    /// Reads only the names and owners, not what is inside.
+    /// Reads only the names, labels, and owners, not what is inside.
     fn names<K>(&mut self, kind: &'static str) -> Store<PartialObjectMeta<K>>
     where
         K: Resource<DynamicType = ()> + Clone + DeserializeOwned + Debug + Send + Sync + 'static,

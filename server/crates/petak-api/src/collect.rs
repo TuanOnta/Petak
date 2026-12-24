@@ -36,22 +36,46 @@ pub struct CollectArgs {
     once: bool,
 }
 
-fn token(args: &CollectArgs) -> anyhow::Result<String> {
-    let token = match &args.token_file {
-        Some(file) => std::fs::read_to_string(file).with_context(|| format!("cannot read {}", file.display()))?,
-        None => std::env::var("PETAK_TOKEN").context("set PETAK_TOKEN or --token-file to the token of the source")?,
-    };
-    let token = token.trim().to_owned();
-    if token.is_empty() {
-        bail!("the token is empty");
+/// Where the token of the source is.
+enum Token {
+    /// Read again for every snapshot. A new token arrives in the same file, and Kubernetes does not start the
+    /// collector again for that.
+    File(PathBuf),
+    Text(String),
+}
+
+impl Token {
+    fn of(args: &CollectArgs) -> anyhow::Result<Self> {
+        let token = match &args.token_file {
+            Some(file) => Token::File(file.clone()),
+            None => Token::Text(
+                std::env::var("PETAK_TOKEN").context("set PETAK_TOKEN or --token-file to the token of the source")?,
+            ),
+        };
+        // A mistake shows up now, and not after the cluster was read.
+        token.read()?;
+        Ok(token)
     }
-    Ok(token)
+
+    fn read(&self) -> anyhow::Result<String> {
+        let text = match self {
+            Token::File(file) => {
+                std::fs::read_to_string(file).with_context(|| format!("cannot read {}", file.display()))?
+            }
+            Token::Text(text) => text.clone(),
+        };
+        let text = text.trim().to_owned();
+        if text.is_empty() {
+            bail!("the token is empty");
+        }
+        Ok(text)
+    }
 }
 
 struct Sender {
     client: Client,
     address: String,
-    token: String,
+    token: Token,
 }
 
 enum Sent {
@@ -61,9 +85,11 @@ enum Sent {
 }
 
 impl Sender {
-    fn new(server: &str, token: String) -> anyhow::Result<Self> {
+    fn new(server: &str, token: Token) -> anyhow::Result<Self> {
         let server = server.trim_end_matches('/');
-        if !server.starts_with("https://") && !server.starts_with("http://") {
+        if server.starts_with("http://") {
+            tracing::warn!("the connection to petak is not encrypted, so others on the way can read the token");
+        } else if !server.starts_with("https://") {
             bail!("write the server as an address, such as https://petak.example");
         }
         let client = Client::builder().timeout(Duration::from_secs(300)).build()?;
@@ -71,12 +97,16 @@ impl Sender {
     }
 
     async fn send(&self, snapshot: &Snapshot) -> anyhow::Result<Sent> {
+        let token = match self.token.read() {
+            Ok(token) => token,
+            Err(error) => return Ok(Sent::No(format!("{error:#}"))),
+        };
         let mut packed = GzEncoder::new(Vec::new(), Compression::default());
         packed.write_all(&serde_json::to_vec(snapshot)?)?;
         let answer = self
             .client
             .post(&self.address)
-            .bearer_auth(&self.token)
+            .bearer_auth(token)
             .header(header::CONTENT_TYPE, "application/json")
             .header(header::CONTENT_ENCODING, "gzip")
             .body(packed.finish()?)
@@ -95,7 +125,7 @@ impl Sender {
 
 /// Reads a cluster for as long as the program runs.
 pub async fn run(args: CollectArgs) -> anyhow::Result<()> {
-    let sender = Sender::new(&args.server, token(&args)?)?;
+    let sender = Sender::new(&args.server, Token::of(&args)?)?;
     let client = match (&args.kubeconfig, &args.context) {
         (Some(file), Some(context)) => watch::outside(file, context).await?,
         (Some(_), None) | (None, Some(_)) => {
@@ -126,12 +156,20 @@ pub async fn run(args: CollectArgs) -> anyhow::Result<()> {
 async fn deliver(sender: &Sender, cluster: &Cluster, once: bool) -> anyhow::Result<Instant> {
     let mut wait = FIRST_WAIT;
     loop {
-        let snapshot = cluster.snapshot();
-        match sender.send(&snapshot).await? {
-            Sent::Yes => {
-                tracing::info!(assets = snapshot.assets.len(), complete = snapshot.complete, "sent a snapshot");
-                return Ok(Instant::now());
+        // What was read before the cluster went silent is old. Sending it would say that everything is still there.
+        let sent = match cluster.answers().await {
+            Err(error) => Sent::No(format!("the cluster does not answer: {:#}", anyhow::Error::from(error))),
+            Ok(()) => {
+                let snapshot = cluster.snapshot();
+                let sent = sender.send(&snapshot).await?;
+                if matches!(sent, Sent::Yes) {
+                    tracing::info!(assets = snapshot.assets.len(), complete = snapshot.complete, "sent a snapshot");
+                }
+                sent
             }
+        };
+        match sent {
+            Sent::Yes => return Ok(Instant::now()),
             Sent::No(reason) if once => bail!(reason),
             Sent::No(reason) => {
                 tracing::warn!(reason, seconds = wait.as_secs(), "could not send, trying again");
@@ -139,5 +177,44 @@ async fn deliver(sender: &Sender, cluster: &Cluster, once: bool) -> anyhow::Resu
                 wait = (wait * 2).min(LONGEST_WAIT);
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::{Arc, Mutex};
+
+    use axum::{Router, extract::State, http::HeaderMap, routing::post};
+
+    use super::*;
+
+    type Seen = Arc<Mutex<Vec<String>>>;
+
+    async fn listen(State(seen): State<Seen>, headers: HeaderMap) {
+        let token = headers.get(header::AUTHORIZATION).and_then(|value| value.to_str().ok()).unwrap_or_default();
+        seen.lock().unwrap().push(token.to_owned());
+    }
+
+    #[tokio::test]
+    async fn a_new_token_in_the_same_file_is_used_at_once() {
+        // Another test may have been first.
+        #[expect(deprecated, reason = "the same choice as in the program")]
+        let _ = rustls::crypto::ring::default_provider().install_default();
+        let seen = Seen::default();
+        let router = Router::new().route("/api/ingest/snapshot", post(listen)).with_state(Arc::clone(&seen));
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = format!("http://{}/", listener.local_addr().unwrap());
+        tokio::spawn(async move { axum::serve(listener, router).await });
+
+        let file = std::env::temp_dir().join(format!("petak-token-{}", std::process::id()));
+        std::fs::write(&file, "one\n").unwrap();
+        let sender = Sender::new(&address, Token::File(file.clone())).unwrap();
+        assert!(matches!(sender.send(&Snapshot::default()).await.unwrap(), Sent::Yes));
+        std::fs::write(&file, "two\n").unwrap();
+        assert!(matches!(sender.send(&Snapshot::default()).await.unwrap(), Sent::Yes));
+        // Kubernetes swaps the file, so it can be gone for a moment. That is no reason to stop.
+        std::fs::remove_file(&file).unwrap();
+        assert!(matches!(sender.send(&Snapshot::default()).await.unwrap(), Sent::No(_)));
+        assert_eq!(*seen.lock().unwrap(), ["Bearer one", "Bearer two"]);
     }
 }

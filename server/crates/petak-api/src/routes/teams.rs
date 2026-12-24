@@ -9,13 +9,14 @@ use axum::{
     http::StatusCode,
 };
 use petak_core::{ids::TeamId, text};
+use petak_store::Reach;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
 use crate::{
     app::{App, now},
     auth::{Admin, Viewer},
-    dto::{GroupRef, ListQuery, Page, cleaned, group_ref, page, page_size},
+    dto::{GroupRef, ListQuery, Page, checked_link, cleaned, group_ref, page, page_size},
     error::{Answer, ApiError, ErrorBody},
     routes::views::team_sizes,
 };
@@ -27,6 +28,7 @@ pub struct TeamItem {
     pub id: TeamId,
     pub name: String,
     pub channel: Option<String>,
+    pub link: Option<String>,
     pub assets: u64,
     pub groups: u32,
 }
@@ -41,6 +43,8 @@ pub struct TeamInput {
     pub name: String,
     /// Where to reach the team, such as `#team-payment`.
     pub channel: Option<String>,
+    /// Where a click on that leads: an `http` or `https` address, without a password.
+    pub link: Option<String>,
 }
 
 /// A group in a list, with how much it holds up.
@@ -55,7 +59,7 @@ pub struct GroupItem {
 }
 
 impl TeamInput {
-    fn checked(&self) -> Result<(String, Option<String>), ApiError> {
+    fn checked(&self) -> Result<(String, Option<String>, Option<String>), ApiError> {
         let name = cleaned(&self.name, 80)
             .ok_or_else(|| ApiError::bad_input("bad_name", "Give the team a name of up to 80 characters."))?;
         let channel = match self.channel.as_deref().map(str::trim) {
@@ -64,7 +68,8 @@ impl TeamInput {
                 ApiError::bad_input("bad_channel", "The place to reach a team can have up to 120 characters.")
             })?),
         };
-        Ok((name, channel))
+        let link = self.link.as_deref().map(str::trim).filter(|link| !link.is_empty()).map(checked_link).transpose()?;
+        Ok((name, channel, link))
     }
 }
 
@@ -90,6 +95,7 @@ pub async fn list(_: Viewer, State(app): State<App>) -> Answer<TeamList> {
                 id: team.id,
                 name: team.name.to_string(),
                 channel: team.channel.as_deref().map(str::to_owned),
+                link: team.link.as_deref().map(str::to_owned),
                 assets,
                 groups,
             }
@@ -106,10 +112,11 @@ pub async fn create(
     State(app): State<App>,
     body: Result<Json<TeamInput>, JsonRejection>,
 ) -> Result<(StatusCode, Json<TeamItem>), ApiError> {
-    let (name, channel) = body?.checked()?;
-    let id = app.store().create_team(&name, channel.as_deref(), person.actor(), now()).await.map_err(error)?;
+    let (name, channel, link) = body?.checked()?;
+    let reach = Reach { channel: channel.as_deref(), link: link.as_deref() };
+    let id = app.store().create_team(&name, reach, person.actor(), now()).await.map_err(error)?;
     app.refresh().await?;
-    Ok((StatusCode::CREATED, Json(TeamItem { id, name, channel, assets: 0, groups: 0 })))
+    Ok((StatusCode::CREATED, Json(TeamItem { id, name, channel, link, assets: 0, groups: 0 })))
 }
 
 /// Rename a team, or change where to reach it
@@ -122,8 +129,9 @@ pub async fn change(
     body: Result<Json<TeamInput>, JsonRejection>,
 ) -> Result<StatusCode, ApiError> {
     let Path(id) = id?;
-    let (name, channel) = body?.checked()?;
-    app.store().change_team(id, &name, channel.as_deref(), person.actor(), now()).await.map_err(error)?;
+    let (name, channel, link) = body?.checked()?;
+    let reach = Reach { channel: channel.as_deref(), link: link.as_deref() };
+    app.store().change_team(id, &name, reach, person.actor(), now()).await.map_err(error)?;
     app.refresh().await?;
     Ok(StatusCode::NO_CONTENT)
 }

@@ -70,10 +70,12 @@ export const CopyButton = ({
   text,
   label,
   className = styles.quiet,
+  disabled = false,
 }: {
   text: string;
   label: string;
   className?: string | undefined;
+  disabled?: boolean;
 }) => {
   const [said, setSaid] = useState('');
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -92,7 +94,7 @@ export const CopyButton = ({
     }
   };
   return (
-    <button type="button" className={className} onClick={copy}>
+    <button type="button" className={className} disabled={disabled} onClick={copy}>
       <span aria-live="polite">{said || label}</span>
     </button>
   );

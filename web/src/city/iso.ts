@@ -12,6 +12,8 @@ export interface Part {
   readonly fill: string;
   readonly stroke?: string;
   readonly width?: number;
+  /** The colours it had before the failure reached it. */
+  readonly was?: { readonly fill: string; readonly stroke: string };
 }
 
 /** Colours of a solid: the top, the left side, the right side, and the ink on top. */
