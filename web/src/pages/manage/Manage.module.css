@@ -1,0 +1,217 @@
+.side {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex: 0 0 300px;
+  flex-direction: column;
+  gap: 24px;
+  height: 100vh;
+  padding: 32px 0 28px 28px;
+}
+
+.pages {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-left: -10px;
+}
+
+.area {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 100vh;
+  padding: 24px 24px 24px 32px;
+}
+
+.head {
+  display: flex;
+  align-items: flex-start;
+  gap: 20px;
+}
+
+.title {
+  font-size: 28px;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+.small,
+.danger {
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 9px;
+  color: var(--ground);
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.small:hover {
+  background: var(--sheet-hover);
+}
+
+.small:disabled {
+  opacity: 0.4;
+}
+
+.danger {
+  background: var(--coral-deep);
+  color: #ffffff;
+}
+
+.sure {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  margin: 0 -12px;
+}
+
+.state {
+  font-weight: 700;
+}
+
+.state[data-state="partial"],
+.state[data-state="failed"] {
+  color: var(--coral-deep);
+}
+
+.problems {
+  margin-top: 4px;
+  color: var(--coral-deep);
+  font-size: 14px;
+}
+
+.problems summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.area tbody .top > * {
+  padding-top: 12px;
+  padding-bottom: 12px;
+  vertical-align: top;
+}
+
+.form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 14px;
+  align-items: end;
+  padding: 18px;
+  border-radius: 14px;
+  background: var(--paper);
+}
+
+.input {
+  width: 100%;
+  min-width: 136px;
+  height: 40px;
+  padding: 0 10px;
+  border: 2px solid var(--outline);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--deep);
+  font-weight: 700;
+}
+
+.mono {
+  font-family: var(--mono);
+  font-size: 14px;
+}
+
+.order {
+  display: flex;
+}
+
+.order button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 40px;
+  border-radius: 8px;
+  color: var(--ground);
+}
+
+.order button:hover:not(:disabled) {
+  background: var(--sheet-hover);
+}
+
+.order button:disabled {
+  opacity: 0.25;
+}
+
+.bar {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: auto -24px -24px;
+  padding: 16px 24px;
+  border-top: 1px solid var(--sheet-head);
+  border-radius: 0 0 20px 20px;
+  background: var(--sheet);
+}
+
+.swatch {
+  display: inline-block;
+  width: 26px;
+  height: 8px;
+  border-radius: 4px;
+  outline: 1px solid rgb(28 15 112 / 35%);
+}
+
+.colours {
+  display: flex;
+  gap: 4px;
+}
+
+.colours button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 36px;
+  border-radius: 8px;
+}
+
+.colours button[aria-pressed="true"] {
+  background: var(--sheet-head);
+}
+
+.once {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: flex-start;
+}
+
+.links a {
+  color: var(--ground);
+  font-weight: 800;
+}
+
+.links a:hover {
+  text-decoration: underline;
+}
+
+a.small {
+  display: inline-flex;
+  align-items: center;
+}
+
+table.dense th,
+table.dense td {
+  padding-inline: 9px;
+}

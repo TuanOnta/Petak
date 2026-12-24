@@ -1,0 +1,41 @@
+.area {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 100vh;
+  padding: 24px 24px 24px 36px;
+}
+
+.filters {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.seen,
+.missing {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.missing {
+  color: var(--coral-deep);
+}
+
+.nothing {
+  font-weight: 700;
+}
+
+.links a {
+  color: var(--ground);
+  font-weight: 800;
+}
+
+.links a:hover {
+  text-decoration: underline;
+}
+
+.name {
+  display: block;
+  overflow-wrap: anywhere;
+}

@@ -1,0 +1,57 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT f.id AS \"id!\", f.name AS \"name!\", f.color AS \"color!\",\n                      array_remove(array_agg(e.edge_id ORDER BY e.edge_id), NULL) AS \"edges!\"\n               FROM flows f LEFT JOIN flow_edges e ON e.flow_id = f.id\n               GROUP BY f.id ORDER BY lower(f.name) LIMIT 1000",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "flows",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "name!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "flows",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "color!",
+        "type_info": "Int2",
+        "origin": {
+          "Table": {
+            "table": "flows",
+            "name": "color"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "edges!",
+        "type_info": "UuidArray",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "0f8b418f9d0287ba6bbbccb414fd5d1e6a8cd8063f95f0976ce35e41303b37c4"
+}

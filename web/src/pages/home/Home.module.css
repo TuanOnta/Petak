@@ -1,0 +1,127 @@
+.page {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 32px;
+  min-width: 0;
+  min-height: 100vh;
+  padding: 48px 48px 40px;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.title {
+  font-size: 64px;
+  font-weight: 900;
+  letter-spacing: -0.04em;
+  line-height: 0.96;
+}
+
+.box {
+  max-width: 860px;
+}
+
+.field {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  height: 72px;
+  padding: 0 10px 0 24px;
+  border-radius: 18px;
+  background: #ffffff;
+  color: var(--deep);
+}
+
+.field:focus-within {
+  outline: 3px solid var(--yellow);
+  outline-offset: 2px;
+}
+
+.field input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.field input::placeholder {
+  color: var(--sheet-muted);
+  opacity: 1;
+}
+
+.find {
+  height: 52px;
+  padding: 0 22px;
+}
+
+.field .find:hover {
+  background: var(--deep);
+  color: #ffffff;
+}
+
+.columns {
+  display: flex;
+  flex: 1;
+  gap: 40px;
+}
+
+.first {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 420px;
+}
+
+.heading {
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+
+.changes {
+  display: flex;
+  flex: 0 0 300px;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.changes ul {
+  margin: 0 -12px;
+}
+
+.change {
+  align-items: flex-start;
+  gap: 14px;
+  padding: 12px;
+  border-radius: 12px;
+}
+
+.what {
+  display: block;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+
+.found {
+  margin: 32px 0 10px;
+}
+
+.nothing {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 20px;
+  max-width: 44ch;
+  margin-top: 16px;
+}

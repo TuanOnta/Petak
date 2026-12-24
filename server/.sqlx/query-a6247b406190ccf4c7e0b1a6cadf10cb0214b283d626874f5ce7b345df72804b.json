@@ -1,0 +1,19 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO edges (from_id, to_id, kind, source_id, evidence, last_seen_at)\n             SELECT u.from_id, u.to_id, u.kind, $1, u.evidence, $6\n             FROM UNNEST($2::uuid[], $3::uuid[], $4::text[], $5::jsonb[]) AS u(from_id, to_id, kind, evidence)\n             JOIN assets f ON f.id = u.from_id\n             JOIN assets t ON t.id = u.to_id\n             ON CONFLICT (from_id, to_id, kind, source_id) DO UPDATE SET\n                 evidence = EXCLUDED.evidence, last_seen_at = EXCLUDED.last_seen_at, missing_since = NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "UuidArray",
+        "UuidArray",
+        "TextArray",
+        "JsonbArray",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a6247b406190ccf4c7e0b1a6cadf10cb0214b283d626874f5ce7b345df72804b"
+}

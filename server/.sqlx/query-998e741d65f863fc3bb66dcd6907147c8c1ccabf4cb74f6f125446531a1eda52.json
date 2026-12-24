@@ -1,0 +1,98 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, position, enabled, field, label_key, patterns, team_id FROM team_rules ORDER BY position LIMIT 5000",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "team_rules",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "position",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "team_rules",
+            "name": "position"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "enabled",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "team_rules",
+            "name": "enabled"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "field",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "team_rules",
+            "name": "field"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "label_key",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "team_rules",
+            "name": "label_key"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "patterns",
+        "type_info": "TextArray",
+        "origin": {
+          "Table": {
+            "table": "team_rules",
+            "name": "patterns"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "team_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "team_rules",
+            "name": "team_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false
+    ]
+  },
+  "hash": "998e741d65f863fc3bb66dcd6907147c8c1ccabf4cb74f6f125446531a1eda52"
+}

@@ -1,0 +1,144 @@
+.picture {
+  position: relative;
+  flex: none;
+  margin: auto;
+  transition:
+    opacity 220ms ease,
+    transform 280ms var(--quick);
+}
+
+@starting-style {
+  .picture {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+.drawing {
+  position: absolute;
+  inset: 0;
+  fill: none;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.name {
+  fill: #ffffff;
+  font-weight: 900;
+  letter-spacing: -0.5px;
+  pointer-events: none;
+}
+
+.line {
+  transition: opacity 200ms ease;
+}
+
+.run {
+  stroke: var(--deep);
+  stroke-width: 2.5;
+  stroke-dasharray: 3 13;
+  animation: run 800ms linear infinite;
+}
+
+@keyframes run {
+  to {
+    stroke-dashoffset: -16;
+  }
+}
+
+.icon {
+  stroke-width: 2;
+}
+
+.pick {
+  cursor: pointer;
+}
+
+.label {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border-radius: 20px;
+  background: var(--deep);
+  color: #ffffff;
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+  transition:
+    transform 140ms var(--quick),
+    background-color 160ms ease,
+    color 160ms ease;
+}
+
+button.label:active {
+  transform: scale(0.97);
+}
+
+button.label::after {
+  /* The label is small on a large map. The place to click is not. */
+  position: absolute;
+  inset: -8px -4px;
+  content: "";
+}
+
+.label[data-look="affected"] {
+  background: var(--yellow);
+  color: var(--deep);
+}
+
+.label[data-look="selected"] {
+  background: #ffffff;
+  color: var(--coral-deep);
+}
+
+.label[data-look="nobody"] {
+  background: var(--coral);
+  color: var(--deep);
+}
+
+.label[data-look="paper"] {
+  background: #ffffff;
+  color: var(--deep);
+}
+
+.label[data-look="missing"] {
+  background: var(--mid);
+  color: var(--soft);
+  outline: 2px dashed var(--outline);
+  outline-offset: -2px;
+}
+
+.label:focus-visible {
+  outline: 3px solid #ffffff;
+  outline-offset: 2px;
+  z-index: 1;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  button.label:hover {
+    z-index: 1;
+    outline: 2px solid #ffffff;
+    outline-offset: 1px;
+  }
+}
+
+.inside {
+  display: flex;
+  align-items: center;
+}
+
+.glyph {
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.count {
+  opacity: 0.85;
+  font-weight: 500;
+}

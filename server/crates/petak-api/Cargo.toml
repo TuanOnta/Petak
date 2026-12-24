@@ -1,0 +1,48 @@
+[package]
+name = "petak-api"
+description = "HTTP server and command line for petak"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "petak"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+arc-swap.workspace = true
+argon2.workspace = true
+axum.workspace = true
+clap.workspace = true
+flate2.workspace = true
+petak-collector.workspace = true
+petak-core.workspace = true
+petak-store.workspace = true
+rand.workspace = true
+reqwest.workspace = true
+rpassword.workspace = true
+rustls.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+subtle.workspace = true
+time.workspace = true
+tokio.workspace = true
+tower-http.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+utoipa.workspace = true
+utoipa-axum.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+http-body-util.workspace = true
+sqlx.workspace = true
+testcontainers.workspace = true
+tower.workspace = true
+
+[lints]
+workspace = true

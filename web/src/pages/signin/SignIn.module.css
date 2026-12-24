@@ -1,0 +1,51 @@
+.page {
+  display: grid;
+  grid-template-columns: minmax(0, 620px) 420px;
+  gap: 80px;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  padding: 48px;
+}
+
+.words {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.brand {
+  color: var(--yellow);
+  font-size: 24px;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+}
+
+.title {
+  font-size: 56px;
+  font-weight: 900;
+  letter-spacing: -0.04em;
+  line-height: 0.98;
+  text-wrap: balance;
+}
+
+.form {
+  flex: none;
+  padding: 32px;
+}
+
+.heading {
+  font-size: 28px;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+}
+
+.code {
+  padding: 14px 16px;
+  border-radius: 10px;
+  background: var(--deep);
+  color: var(--yellow);
+  font-family: var(--mono);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}

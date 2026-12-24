@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO changes (at, kind, asset_id, details)\n                 SELECT $1, 'owner_changed', u.asset_id, u.details FROM UNNEST($2::uuid[], $3::jsonb[]) AS u(asset_id, details)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Timestamptz",
+        "UuidArray",
+        "JsonbArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "43763dec000723c30f82b485060c26a14495f5abb1edbbfe6b3ec9497e361e5b"
+}

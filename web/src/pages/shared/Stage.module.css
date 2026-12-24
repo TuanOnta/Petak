@@ -1,0 +1,54 @@
+.area {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  height: 100vh;
+  padding: 12px;
+  position: sticky;
+  top: 0;
+}
+
+.stage {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+}
+
+.busy {
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  padding: 6px 14px;
+  border-radius: 20px;
+  background: var(--deep);
+  font-weight: 700;
+  transform: translateX(-50%);
+}
+
+.choice {
+  position: absolute;
+  z-index: 1;
+  top: 24px;
+  right: 24px;
+  display: flex;
+  padding: 3px;
+  border-radius: 12px;
+  background: var(--mid);
+}
+
+.choice button {
+  height: 38px;
+  padding: 0 14px;
+  border-radius: 9px;
+  color: var(--soft);
+  font-weight: 700;
+}
+
+.choice button[aria-pressed="true"] {
+  background: var(--slab);
+  color: #ffffff;
+}

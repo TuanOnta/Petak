@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE sync_runs SET status = 'failed', finished_at = $1, problems = '[\"petak stopped during this sync\"]'\n               WHERE status = 'running'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "621e0d632ed846ceb34573ec02732f74a214dade58e258cca37ae8aa6c76c47a"
+}

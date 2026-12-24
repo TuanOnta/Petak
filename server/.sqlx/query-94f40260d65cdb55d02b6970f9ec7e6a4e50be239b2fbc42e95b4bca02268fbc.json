@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE sources SET accept_small = true\n             WHERE id = (SELECT source_id FROM sync_runs WHERE id = $1 AND status = 'partial') RETURNING id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "sources",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "94f40260d65cdb55d02b6970f9ec7e6a4e50be239b2fbc42e95b4bca02268fbc"
+}

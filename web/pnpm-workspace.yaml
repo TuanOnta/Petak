@@ -1,0 +1,2 @@
+# Only packages that need to build something at install time, and are allowed to.
+allowBuilds: {}

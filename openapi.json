@@ -1,0 +1,4859 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "petak",
+    "description": "The API behind the petak web app.",
+    "license": {
+      "name": "Apache-2.0",
+      "identifier": "Apache-2.0"
+    },
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/api/assets/{id}": {
+      "get": {
+        "tags": [
+          "Assets"
+        ],
+        "summary": "One asset, its owner and why, and its direct connections",
+        "operationId": "getAssetsId",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Assets"
+        ],
+        "summary": "Remove an asset that is missing. One that is still there comes back with the next sync, so it stays",
+        "operationId": "deleteAssetsId",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/assets/{id}/impact": {
+      "get": {
+        "tags": [
+          "Assets"
+        ],
+        "summary": "Everything that is affected when this asset fails",
+        "operationId": "getAssetsIdImpact",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FullImpact"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/assets/{id}/members": {
+      "get": {
+        "tags": [
+          "Assets"
+        ],
+        "summary": "Every member of a group",
+        "operationId": "getAssetsIdMembers",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Words in the name or in the name of the host.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "missing",
+            "in": "query",
+            "description": "Only members that are missing.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Members"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/assets/{id}/owner": {
+      "put": {
+        "tags": [
+          "Owners"
+        ],
+        "summary": "Choose the owner of an asset. Syncs and rules never change this choice",
+        "operationId": "putAssetsIdOwner",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewOwner"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/audit": {
+      "get": {
+        "tags": [
+          "People"
+        ],
+        "summary": "What people changed, newest first",
+        "operationId": "getAudit",
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditList"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/city": {
+      "get": {
+        "tags": [
+          "Map"
+        ],
+        "summary": "The city: every team, what it runs, and who depends on whom",
+        "operationId": "getCity",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CityMap"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/edges": {
+      "post": {
+        "tags": [
+          "Connections"
+        ],
+        "summary": "Add a connection that no source can see",
+        "operationId": "postEdges",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConnectionInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Created"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/edges/{id}": {
+      "delete": {
+        "tags": [
+          "Connections"
+        ],
+        "summary": "Remove a connection that a person added",
+        "operationId": "deleteEdgesId",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/flows": {
+      "get": {
+        "tags": [
+          "Flows"
+        ],
+        "summary": "Every flow",
+        "operationId": "getFlows",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlowList"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Flows"
+        ],
+        "summary": "Name a business journey, such as Checkout",
+        "operationId": "postFlows",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FlowInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlowItem"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/flows/{id}": {
+      "delete": {
+        "tags": [
+          "Flows"
+        ],
+        "summary": "Delete a flow. Its connections stay",
+        "operationId": "deleteFlowsId",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Flows"
+        ],
+        "summary": "Change a flow",
+        "operationId": "patchFlowsId",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FlowInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/home": {
+      "get": {
+        "tags": [
+          "Map"
+        ],
+        "summary": "What to look at first, and what changed recently",
+        "operationId": "getHome",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomePage"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ingest/snapshot": {
+      "post": {
+        "tags": [
+          "Collector"
+        ],
+        "summary": "Send everything a collector can see. Only the token of a source works here",
+        "operationId": "postIngestSnapshot",
+        "requestBody": {
+          "description": "A snapshot. gzip is welcome",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Received"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "source_token": []
+          }
+        ]
+      }
+    },
+    "/api/owners/batch": {
+      "post": {
+        "tags": [
+          "Owners"
+        ],
+        "summary": "Choose several owners at once. All of them are saved, or none",
+        "operationId": "postOwnersBatch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OwnerChoices"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/routes": {
+      "get": {
+        "tags": [
+          "Routes"
+        ],
+        "summary": "The shortest routes from one asset to another",
+        "operationId": "getRoutes",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FoundRoutes"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/routes/targets": {
+      "get": {
+        "tags": [
+          "Routes"
+        ],
+        "summary": "What a person can choose for the other end of a route",
+        "operationId": "getRoutesTargets",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "description": "The start of the route. Finds where it can go.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "description": "The end of the route. Finds where it can start.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Targets"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/search": {
+      "get": {
+        "tags": [
+          "Map"
+        ],
+        "summary": "Up to 20 teams and assets, each with the view to open",
+        "operationId": "getSearch",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchResults"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/session": {
+      "get": {
+        "tags": [
+          "Session"
+        ],
+        "summary": "Who is signed in",
+        "operationId": "getSession",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionInfo"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Session"
+        ],
+        "summary": "Sign in",
+        "operationId": "postSession",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionInfo"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Session"
+        ],
+        "summary": "Sign out",
+        "operationId": "deleteSession",
+        "responses": {
+          "204": {}
+        }
+      }
+    },
+    "/api/session/password": {
+      "put": {
+        "tags": [
+          "Session"
+        ],
+        "summary": "Change your own password. Every session ends, this one too.",
+        "operationId": "putSessionPassword",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewPassword"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sources": {
+      "get": {
+        "tags": [
+          "Sources"
+        ],
+        "summary": "Every source, with its last sync and what went wrong",
+        "operationId": "getSources",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceList"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Sources"
+        ],
+        "summary": "Add a source. A Kubernetes source gets a token, which is shown only now",
+        "operationId": "postSources",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewSource"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceToken"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sources/{id}": {
+      "delete": {
+        "tags": [
+          "Sources"
+        ],
+        "summary": "Delete a source and everything it brought",
+        "operationId": "deleteSourcesId",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sources/{id}/collector.yaml": {
+      "get": {
+        "tags": [
+          "Sources"
+        ],
+        "summary": "The file for `kubectl apply`, without the token",
+        "operationId": "getSourcesIdCollectorYaml",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/yaml": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sources/{id}/csv/check": {
+      "post": {
+        "tags": [
+          "Sources"
+        ],
+        "summary": "Check a CSV file without saving anything",
+        "operationId": "postSourcesIdCsvCheck",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "columns",
+            "in": "query",
+            "description": "What every column holds, separated by commas, such as `name,,team`. Without it, petak guesses.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "text/csv": {
+              "schema": {
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CsvCheck"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sources/{id}/csv/import": {
+      "post": {
+        "tags": [
+          "Sources"
+        ],
+        "summary": "Import the good rows of a CSV file. A newer file for the same source replaces the old one",
+        "operationId": "postSourcesIdCsvImport",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "columns",
+            "in": "query",
+            "description": "What every column holds, separated by commas, such as `name,,team`. Without it, petak guesses.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "text/csv": {
+              "schema": {
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CsvImport"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sources/{id}/token": {
+      "post": {
+        "tags": [
+          "Sources"
+        ],
+        "summary": "Replace the token of a source. The old one stops working at once",
+        "operationId": "postSourcesIdToken",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceToken"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sync-runs/{id}/accept": {
+      "post": {
+        "tags": [
+          "Sources"
+        ],
+        "summary": "Accept a snapshot with far fewer assets. The next one counts as complete",
+        "operationId": "postSyncRunsIdAccept",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/team-rules": {
+      "get": {
+        "tags": [
+          "Owners"
+        ],
+        "summary": "The rules that find owners, with what each one finds",
+        "operationId": "getTeamRules",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuleList"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Owners"
+        ],
+        "summary": "Replace the whole list of rules. Teams that do not exist yet are created",
+        "operationId": "putTeamRules",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RulesInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuleList"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/team-rules/draft": {
+      "get": {
+        "tags": [
+          "Owners"
+        ],
+        "summary": "Rules drafted from labels and namespaces, for everything that has no rule yet",
+        "operationId": "getTeamRulesDraft",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuleList"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/team-rules/preview": {
+      "post": {
+        "tags": [
+          "Owners"
+        ],
+        "summary": "Try rules without saving them",
+        "operationId": "postTeamRulesPreview",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RulesInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuleList"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/teams": {
+      "get": {
+        "tags": [
+          "Teams"
+        ],
+        "summary": "Every team, with how much it owns",
+        "operationId": "getTeams",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamList"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Teams"
+        ],
+        "summary": "Create a team",
+        "operationId": "postTeams",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TeamInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamItem"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/teams/{id}": {
+      "delete": {
+        "tags": [
+          "Teams"
+        ],
+        "summary": "Delete a team. Its rules go with it, and what it owned is worked out again",
+        "operationId": "deleteTeamsId",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Teams"
+        ],
+        "summary": "Rename a team, or change where to reach it",
+        "operationId": "patchTeamsId",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TeamInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/teams/{id}/groups": {
+      "get": {
+        "tags": [
+          "Teams"
+        ],
+        "summary": "Every group of a team as a list, highest impact first",
+        "operationId": "getTeamsIdGroups",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Only items that hold every word.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_GroupItem"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/teams/{id}/view": {
+      "get": {
+        "tags": [
+          "Map"
+        ],
+        "summary": "A team and what it touches, with what the selected asset holds up",
+        "operationId": "getTeamsIdView",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Team",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "asset",
+            "in": "query",
+            "description": "The selected asset.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "part",
+            "in": "query",
+            "description": "Only the inside of this combined building.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamView"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/unowned": {
+      "get": {
+        "tags": [
+          "Owners"
+        ],
+        "summary": "Assets without an owner, highest impact first",
+        "operationId": "getUnowned",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Only items that hold every word.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnownedList"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/unowned/view": {
+      "get": {
+        "tags": [
+          "Map"
+        ],
+        "summary": "Everything without an owner and what it touches",
+        "operationId": "getUnownedView",
+        "parameters": [
+          {
+            "name": "asset",
+            "in": "query",
+            "description": "The selected asset.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "part",
+            "in": "query",
+            "description": "Only the inside of this combined building.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamView"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/users": {
+      "get": {
+        "tags": [
+          "People"
+        ],
+        "summary": "Everyone who can sign in",
+        "operationId": "getUsers",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserList"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "People"
+        ],
+        "summary": "Add a person",
+        "operationId": "postUsers",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewUser"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserItem"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/users/{id}": {
+      "patch": {
+        "tags": [
+          "People"
+        ],
+        "summary": "Change the name or role of a person, or stop them from signing in",
+        "operationId": "patchUsersId",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/users/{id}/password": {
+      "put": {
+        "tags": [
+          "People"
+        ],
+        "summary": "Give a person a new password. All their sessions end",
+        "operationId": "putUsersIdPassword",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AffectedGroup": {
+        "type": "object",
+        "required": [
+          "group",
+          "distance"
+        ],
+        "properties": {
+          "distance": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Steps from the asset that fails.",
+            "minimum": 0
+          },
+          "group": {
+            "$ref": "#/components/schemas/GroupRef"
+          }
+        }
+      },
+      "AssetDetail": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "type",
+          "typeName",
+          "labels",
+          "source",
+          "owner",
+          "assets",
+          "missingMembers",
+          "unit",
+          "holdsAssets",
+          "holdsGroups",
+          "holdsTeams",
+          "needs",
+          "neededBy",
+          "callsUnknown",
+          "view",
+          "firstSeenAt",
+          "lastSeenAt",
+          "graphVersion"
+        ],
+        "properties": {
+          "assets": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many assets it stands for.",
+            "minimum": 0
+          },
+          "callsUnknown": {
+            "type": "boolean",
+            "description": "It runs software, but no source says what it calls."
+          },
+          "firstSeenAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "graphVersion": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "group": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/GroupRef",
+                "description": "The group it belongs to. `None` when it is a group itself."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "holdsAssets": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "holdsGroups": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "holdsTeams": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "id": {
+            "type": "string"
+          },
+          "labels": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "lastSeenAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "missingMembers": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "missingSince": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "name": {
+            "type": "string"
+          },
+          "namespace": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "neededBy": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Connection"
+            },
+            "description": "What needs it."
+          },
+          "needs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Connection"
+            },
+            "description": "What it needs."
+          },
+          "owner": {
+            "$ref": "#/components/schemas/Owner"
+          },
+          "source": {
+            "$ref": "#/components/schemas/SourceRef"
+          },
+          "syncedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "technology": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "An ID from the technology list."
+          },
+          "technologyName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "type": {
+            "type": "string"
+          },
+          "typeName": {
+            "type": "string"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/Unit"
+          },
+          "view": {
+            "$ref": "#/components/schemas/ViewRef",
+            "description": "The team view that explains it best."
+          }
+        }
+      },
+      "Attention": {
+        "type": "object",
+        "required": [
+          "concern",
+          "group",
+          "holdsAssets",
+          "view"
+        ],
+        "properties": {
+          "concern": {
+            "$ref": "#/components/schemas/Concern"
+          },
+          "group": {
+            "$ref": "#/components/schemas/GroupRef"
+          },
+          "holdsAssets": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "lost": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Only for missing members: how many are gone, and how many there were.",
+            "minimum": 0
+          },
+          "of": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "view": {
+            "$ref": "#/components/schemas/ViewRef"
+          }
+        }
+      },
+      "AuditItem": {
+        "type": "object",
+        "required": [
+          "id",
+          "at",
+          "action",
+          "text"
+        ],
+        "properties": {
+          "action": {
+            "type": "string",
+            "description": "Such as `owner_changed`."
+          },
+          "after": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "before": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "text": {
+            "type": "string",
+            "description": "What happened, in plain words."
+          },
+          "who": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`None` for the command line, for a failed sign-in, and for someone who was removed."
+          }
+        }
+      },
+      "AuditList": {
+        "type": "object",
+        "required": [
+          "items",
+          "total"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AuditItem"
+            },
+            "description": "Newest first."
+          },
+          "next": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
+      "BuildingState": {
+        "type": "string",
+        "enum": [
+          "normal",
+          "affected",
+          "selected"
+        ]
+      },
+      "CallTeam": {
+        "type": "object",
+        "required": [
+          "distance",
+          "groupCount",
+          "groups"
+        ],
+        "properties": {
+          "distance": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "groupCount": {
+            "type": "integer",
+            "format": "int32",
+            "description": "How many affected groups it owns. `groups` lists the nearest ones.",
+            "minimum": 0
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GroupName"
+            }
+          },
+          "team": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TeamRef",
+                "description": "`None` means that nobody owns these groups, so there is nobody to call."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "Change": {
+        "type": "object",
+        "required": [
+          "id",
+          "at",
+          "text",
+          "assetId",
+          "type",
+          "view"
+        ],
+        "properties": {
+          "assetId": {
+            "type": "string",
+            "description": "The asset to open."
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "text": {
+            "type": "string",
+            "description": "Such as \"payment started calling legacy-fraud-vm\"."
+          },
+          "type": {
+            "type": "string"
+          },
+          "view": {
+            "$ref": "#/components/schemas/ViewRef"
+          }
+        }
+      },
+      "CityBuilding": {
+        "type": "object",
+        "required": [
+          "type",
+          "typeName",
+          "assets"
+        ],
+        "properties": {
+          "assets": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "type": {
+            "type": "string"
+          },
+          "typeName": {
+            "type": "string"
+          }
+        }
+      },
+      "CityDistrict": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "name",
+          "slot",
+          "assets",
+          "groups",
+          "teams",
+          "buildings"
+        ],
+        "properties": {
+          "assets": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "buildings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CityBuilding"
+            },
+            "description": "The types with the most assets, at most four."
+          },
+          "groups": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "id": {
+            "type": "string",
+            "description": "The ID of the team, or `others` or `nobody`."
+          },
+          "kind": {
+            "$ref": "#/components/schemas/DistrictKind"
+          },
+          "name": {
+            "type": "string"
+          },
+          "slot": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Its fixed place in the city.",
+            "minimum": 0
+          },
+          "team": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TeamRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "teams": {
+            "type": "integer",
+            "format": "int32",
+            "description": "How many teams share this district.",
+            "minimum": 0
+          }
+        }
+      },
+      "CityLine": {
+        "type": "object",
+        "required": [
+          "from",
+          "to",
+          "edges"
+        ],
+        "properties": {
+          "edges": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "flowId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`None` until someone has made a flow."
+          },
+          "from": {
+            "type": "string",
+            "description": "The IDs of two districts."
+          },
+          "to": {
+            "type": "string"
+          }
+        }
+      },
+      "CityMap": {
+        "type": "object",
+        "required": [
+          "assets",
+          "teams",
+          "districts",
+          "lines",
+          "flows",
+          "graphVersion"
+        ],
+        "properties": {
+          "assets": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "districts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CityDistrict"
+            }
+          },
+          "flows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FlowRef"
+            }
+          },
+          "graphVersion": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CityLine"
+            }
+          },
+          "syncedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "teams": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "Combined": {
+        "type": "object",
+        "description": "What a combined building opens.",
+        "required": [
+          "part",
+          "label",
+          "groups",
+          "opensList"
+        ],
+        "properties": {
+          "groups": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "label": {
+            "type": "string",
+            "description": "The name in fewer letters, such as \"12 in Merchant\"."
+          },
+          "opensList": {
+            "type": "boolean",
+            "description": "Too many to draw, so it opens a list."
+          },
+          "part": {
+            "type": "string",
+            "description": "Send it back as `part` to see only what is inside."
+          }
+        }
+      },
+      "Concern": {
+        "type": "string",
+        "description": "Why an asset needs attention.",
+        "enum": [
+          "noOwner",
+          "holdsMost",
+          "membersMissing"
+        ]
+      },
+      "Connection": {
+        "type": "object",
+        "required": [
+          "asset",
+          "proof"
+        ],
+        "properties": {
+          "asset": {
+            "$ref": "#/components/schemas/GroupRef",
+            "description": "The asset at the other end."
+          },
+          "proof": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Proof"
+            }
+          }
+        }
+      },
+      "ConnectionInput": {
+        "type": "object",
+        "required": [
+          "from",
+          "to",
+          "kind"
+        ],
+        "properties": {
+          "from": {
+            "type": "string",
+            "description": "The asset that needs the other one."
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ConnectionKind"
+          },
+          "over": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Such as `HTTPS 443`."
+          },
+          "to": {
+            "type": "string"
+          }
+        }
+      },
+      "ConnectionKind": {
+        "type": "string",
+        "description": "How a person describes a connection.",
+        "enum": [
+          "calls",
+          "uses",
+          "runs_on"
+        ]
+      },
+      "Created": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        }
+      },
+      "CsvCheck": {
+        "type": "object",
+        "required": [
+          "columns",
+          "rows",
+          "good",
+          "problemCount",
+          "problems"
+        ],
+        "properties": {
+          "blocked": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why the file cannot be imported at all yet."
+          },
+          "columns": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CsvColumn"
+            }
+          },
+          "good": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Rows that can be imported.",
+            "minimum": 0
+          },
+          "problemCount": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CsvProblem"
+            },
+            "description": "The first 200 problems."
+          },
+          "rows": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
+      "CsvColumn": {
+        "type": "object",
+        "required": [
+          "name",
+          "examples"
+        ],
+        "properties": {
+          "examples": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "holds": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`name`, `type`, `id`, `team`, `called_by`, `runs_on`, `namespace`, `technology`, or nothing."
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "CsvImport": {
+        "type": "object",
+        "required": [
+          "seen",
+          "added",
+          "missing",
+          "complete",
+          "problems"
+        ],
+        "properties": {
+          "added": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "complete": {
+            "type": "boolean"
+          },
+          "missing": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "seen": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "CsvProblem": {
+        "type": "object",
+        "required": [
+          "row",
+          "message"
+        ],
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "row": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The number of the row, as a spreadsheet shows it.",
+            "minimum": 0
+          }
+        }
+      },
+      "DistrictKind": {
+        "type": "string",
+        "enum": [
+          "team",
+          "others",
+          "nobody"
+        ]
+      },
+      "ErrorBody": {
+        "type": "object",
+        "required": [
+          "code",
+          "message",
+          "details"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "Such as `asset_not_found`."
+          },
+          "details": {
+            "type": "object"
+          },
+          "message": {
+            "type": "string",
+            "description": "Plain words, safe to show."
+          }
+        }
+      },
+      "FlowInput": {
+        "type": "object",
+        "required": [
+          "name",
+          "color",
+          "edges"
+        ],
+        "properties": {
+          "color": {
+            "type": "integer",
+            "format": "int32",
+            "description": "0 to 3.",
+            "minimum": 0
+          },
+          "edges": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "FlowItem": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "color",
+          "edges"
+        ],
+        "properties": {
+          "color": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Place in the line palette, 0 to 3.",
+            "minimum": 0
+          },
+          "edges": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The connections it runs along."
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "FlowList": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FlowItem"
+            }
+          }
+        }
+      },
+      "FlowRef": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "color"
+        ],
+        "properties": {
+          "color": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Place in the line palette, 0 to 3.",
+            "minimum": 0
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "FoundRoutes": {
+        "type": "object",
+        "required": [
+          "from",
+          "to",
+          "routes",
+          "total",
+          "moreThan",
+          "reversed",
+          "sharedGroups",
+          "commonCallers",
+          "steps",
+          "buildings",
+          "districts",
+          "lines",
+          "flows",
+          "graphVersion"
+        ],
+        "properties": {
+          "buildings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ViewBuilding"
+            },
+            "description": "Empty when the routes are too long to draw."
+          },
+          "commonCallers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GroupRef"
+            },
+            "description": "When there is no route: the closest groups that call both."
+          },
+          "districts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ViewDistrict"
+            }
+          },
+          "flows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FlowRef"
+            }
+          },
+          "from": {
+            "$ref": "#/components/schemas/GroupRef"
+          },
+          "graphVersion": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ViewLine"
+            }
+          },
+          "moreThan": {
+            "type": "boolean",
+            "description": "There are more routes than `total`."
+          },
+          "reversed": {
+            "type": "boolean",
+            "description": "Only the opposite direction works, and the routes run that way."
+          },
+          "routes": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "description": "The shortest routes, at most three. Every route lists the IDs along it."
+          },
+          "sharedGroups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GroupRef"
+            },
+            "description": "The groups that every route passes through. A failure there cuts the connection."
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Step"
+            },
+            "description": "Every step of these routes, each one once."
+          },
+          "syncedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "to": {
+            "$ref": "#/components/schemas/GroupRef"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "FullImpact": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "assetCount",
+          "groupCount",
+          "groups",
+          "teams",
+          "partlyHosted",
+          "graphVersion"
+        ],
+        "properties": {
+          "assetCount": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "graphVersion": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "groupCount": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AffectedGroup"
+            },
+            "description": "Nearest first. At most 2,000, but the counts are always complete."
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "partlyHosted": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Partly"
+            },
+            "description": "Groups that lose some members but are not affected."
+          },
+          "syncedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "teams": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CallTeam"
+            },
+            "description": "The teams to call, nearest first."
+          }
+        }
+      },
+      "GroupItem": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/GroupRef"
+          },
+          {
+            "type": "object",
+            "required": [
+              "holdsAssets",
+              "holdsGroups"
+            ],
+            "properties": {
+              "holdsAssets": {
+                "type": "integer",
+                "format": "int64",
+                "description": "Assets that are affected when it fails.",
+                "minimum": 0
+              },
+              "holdsGroups": {
+                "type": "integer",
+                "format": "int32",
+                "minimum": 0
+              }
+            }
+          }
+        ],
+        "description": "A group in a list, with how much it holds up."
+      },
+      "GroupName": {
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "GroupRef": {
+        "type": "object",
+        "description": "A group, with what a person needs to recognise it.",
+        "required": [
+          "id",
+          "name",
+          "type",
+          "typeName",
+          "assets",
+          "unit"
+        ],
+        "properties": {
+          "assets": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many assets it stands for. Zero when it is missing.",
+            "minimum": 0
+          },
+          "id": {
+            "type": "string"
+          },
+          "missingSince": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "name": {
+            "type": "string"
+          },
+          "team": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TeamRef",
+                "description": "`None` means no owner."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "technology": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "An ID from the technology list, when it is known."
+          },
+          "type": {
+            "type": "string",
+            "description": "An ID from the icon list, or `unknown`."
+          },
+          "typeName": {
+            "type": "string"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/Unit"
+          }
+        }
+      },
+      "HomePage": {
+        "type": "object",
+        "required": [
+          "assets",
+          "attention",
+          "changes",
+          "graphVersion"
+        ],
+        "properties": {
+          "assets": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "attention": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Attention"
+            },
+            "description": "At most three, the most important first."
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Change"
+            },
+            "description": "Newest first."
+          },
+          "graphVersion": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "syncedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "KindOfSource": {
+        "type": "string",
+        "enum": [
+          "kubernetes",
+          "csv"
+        ]
+      },
+      "Lane": {
+        "type": "object",
+        "description": "One coloured line. An edge has one for every flow, or a single white one.",
+        "required": [
+          "affected"
+        ],
+        "properties": {
+          "affected": {
+            "type": "boolean",
+            "description": "A failure of the selected asset travels along it."
+          },
+          "flowId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "Member": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "runsOn",
+          "firstSeenAt"
+        ],
+        "properties": {
+          "firstSeenAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string"
+          },
+          "missingSince": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "name": {
+            "type": "string"
+          },
+          "runsOn": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Where it runs. Empty when no source says so."
+          }
+        }
+      },
+      "Members": {
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "first",
+          "graphVersion"
+        ],
+        "properties": {
+          "first": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The place of the first item, starting at 1. Zero when there are none.",
+            "minimum": 0
+          },
+          "graphVersion": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Member"
+            }
+          },
+          "next": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "previous": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "syncedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many members fit the filter.",
+            "minimum": 0
+          }
+        }
+      },
+      "NewOwner": {
+        "type": "object",
+        "properties": {
+          "teamId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`None` forgets the choice, and the rules apply again."
+          }
+        }
+      },
+      "NewPassword": {
+        "type": "object",
+        "required": [
+          "current",
+          "new"
+        ],
+        "properties": {
+          "current": {
+            "type": "string"
+          },
+          "new": {
+            "type": "string"
+          }
+        }
+      },
+      "NewSource": {
+        "type": "object",
+        "required": [
+          "kind",
+          "name"
+        ],
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/KindOfSource"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "NewUser": {
+        "type": "object",
+        "required": [
+          "email",
+          "name",
+          "role",
+          "password"
+        ],
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "password": {
+            "type": "string",
+            "description": "12 characters or more. The person can change it after signing in."
+          },
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          }
+        }
+      },
+      "Owner": {
+        "type": "object",
+        "description": "Who owns an asset, and why.",
+        "required": [
+          "text"
+        ],
+        "properties": {
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`manual`, `source`, `rule`, or `parent`."
+          },
+          "team": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TeamRef",
+                "description": "`None` means no owner."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "text": {
+            "type": "string",
+            "description": "The reason in plain words."
+          }
+        }
+      },
+      "OwnerChoice": {
+        "type": "object",
+        "required": [
+          "assetId"
+        ],
+        "properties": {
+          "assetId": {
+            "type": "string"
+          },
+          "teamId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "OwnerChoices": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OwnerChoice"
+            },
+            "description": "At most 200."
+          }
+        }
+      },
+      "Page_GroupItem": {
+        "type": "object",
+        "description": "One page of a list, with the graph it comes from.",
+        "required": [
+          "items",
+          "total",
+          "graphVersion"
+        ],
+        "properties": {
+          "graphVersion": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/GroupRef"
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "holdsAssets",
+                    "holdsGroups"
+                  ],
+                  "properties": {
+                    "holdsAssets": {
+                      "type": "integer",
+                      "format": "int64",
+                      "description": "Assets that are affected when it fails.",
+                      "minimum": 0
+                    },
+                    "holdsGroups": {
+                      "type": "integer",
+                      "format": "int32",
+                      "minimum": 0
+                    }
+                  }
+                }
+              ],
+              "description": "A group in a list, with how much it holds up."
+            }
+          },
+          "next": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Send it back as `cursor` for the next page."
+          },
+          "syncedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
+      "PartRef": {
+        "type": "object",
+        "required": [
+          "key",
+          "name"
+        ],
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "Partly": {
+        "type": "object",
+        "description": "A group that loses some of its members, but is not affected.",
+        "required": [
+          "group",
+          "lost",
+          "members"
+        ],
+        "properties": {
+          "group": {
+            "$ref": "#/components/schemas/GroupRef"
+          },
+          "lost": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "members": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "PasswordInput": {
+        "type": "object",
+        "required": [
+          "password"
+        ],
+        "properties": {
+          "password": {
+            "type": "string"
+          }
+        }
+      },
+      "Proof": {
+        "type": "object",
+        "description": "How we know about a connection.",
+        "required": [
+          "id",
+          "kind",
+          "manual"
+        ],
+        "properties": {
+          "foundIn": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Such as `Ingress rule`."
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "description": "`calls`, `uses`, or `runs_on`."
+          },
+          "manual": {
+            "type": "boolean"
+          },
+          "object": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Such as `payments/ing-checkout`."
+          },
+          "over": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Such as `HTTP 80`."
+          },
+          "source": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The source that says so. `None` when a person added it."
+          }
+        }
+      },
+      "Received": {
+        "type": "object",
+        "required": [
+          "complete",
+          "seen",
+          "added",
+          "missing",
+          "problems"
+        ],
+        "properties": {
+          "added": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "complete": {
+            "type": "boolean",
+            "description": "False when something could not be read, or when there were far fewer assets than last time."
+          },
+          "missing": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "seen": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "Role": {
+        "type": "string",
+        "enum": [
+          "viewer",
+          "editor",
+          "admin"
+        ]
+      },
+      "RuleField": {
+        "type": "string",
+        "enum": [
+          "namespace",
+          "label",
+          "name",
+          "type",
+          "source"
+        ]
+      },
+      "RuleInput": {
+        "type": "object",
+        "description": "A rule as a person writes it. The team is an existing one, or the name of a new one.",
+        "required": [
+          "enabled",
+          "field",
+          "patterns",
+          "teamName"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "field": {
+            "$ref": "#/components/schemas/RuleField"
+          },
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Set when it is a saved rule that is kept."
+          },
+          "labelKey": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The name of the label, when the field is `label`."
+          },
+          "patterns": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Any of them may match. `*` matches anything."
+          },
+          "teamId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "teamName": {
+            "type": "string"
+          }
+        }
+      },
+      "RuleItem": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/RuleInput"
+          },
+          {
+            "type": "object",
+            "required": [
+              "assets",
+              "groups"
+            ],
+            "properties": {
+              "assets": {
+                "type": "integer",
+                "format": "int64",
+                "description": "How many assets get their owner from this rule.",
+                "minimum": 0
+              },
+              "groups": {
+                "type": "integer",
+                "format": "int32",
+                "minimum": 0
+              }
+            }
+          }
+        ]
+      },
+      "RuleList": {
+        "type": "object",
+        "required": [
+          "items",
+          "owned",
+          "unowned",
+          "districts",
+          "lines",
+          "flows",
+          "graphVersion"
+        ],
+        "properties": {
+          "districts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CityDistrict"
+            },
+            "description": "The city as these rules would draw it."
+          },
+          "flows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FlowRef"
+            }
+          },
+          "graphVersion": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RuleItem"
+            },
+            "description": "In order. The first rule that matches wins."
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CityLine"
+            }
+          },
+          "owned": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Assets that have an owner with these rules, whatever the reason.",
+            "minimum": 0
+          },
+          "syncedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "unowned": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
+      "RulesInput": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RuleInput"
+            },
+            "description": "In order. The first rule that matches wins."
+          }
+        }
+      },
+      "SearchItem": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "team",
+              "assets",
+              "kind"
+            ],
+            "properties": {
+              "assets": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 0
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "team"
+                ]
+              },
+              "team": {
+                "$ref": "#/components/schemas/TeamRef"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "group",
+              "view",
+              "kind"
+            ],
+            "properties": {
+              "group": {
+                "$ref": "#/components/schemas/GroupRef"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "group"
+                ]
+              },
+              "view": {
+                "$ref": "#/components/schemas/ViewRef",
+                "description": "The team view to open."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "id",
+              "name",
+              "type",
+              "group",
+              "view",
+              "kind"
+            ],
+            "properties": {
+              "group": {
+                "$ref": "#/components/schemas/GroupRef",
+                "description": "The group it belongs to."
+              },
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "member"
+                ]
+              },
+              "missing_since": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              },
+              "name": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string"
+              },
+              "view": {
+                "$ref": "#/components/schemas/ViewRef"
+              }
+            }
+          }
+        ],
+        "description": "One result. It is a team, a group, or one member of a group."
+      },
+      "SearchResults": {
+        "type": "object",
+        "required": [
+          "items",
+          "graphVersion"
+        ],
+        "properties": {
+          "graphVersion": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SearchItem"
+            }
+          },
+          "syncedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "SessionInfo": {
+        "type": "object",
+        "required": [
+          "hasAccounts"
+        ],
+        "properties": {
+          "hasAccounts": {
+            "type": "boolean",
+            "description": "False on a new install, until the first admin exists."
+          },
+          "hasSources": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "False until the first source is added. Only known to people who are signed in."
+          },
+          "user": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SessionUser",
+                "description": "`None` when nobody is signed in."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "SessionUser": {
+        "type": "object",
+        "required": [
+          "id",
+          "email",
+          "name",
+          "role"
+        ],
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          }
+        }
+      },
+      "SignIn": {
+        "type": "object",
+        "required": [
+          "email",
+          "password"
+        ],
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "password": {
+            "type": "string"
+          }
+        }
+      },
+      "SourceItem": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "name",
+          "assets",
+          "acceptSmall",
+          "createdAt"
+        ],
+        "properties": {
+          "acceptSmall": {
+            "type": "boolean",
+            "description": "The next snapshot may be much smaller, because an admin accepted it."
+          },
+          "assets": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/KindOfSource"
+          },
+          "lastRun": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SyncRun",
+                "description": "`None` until the first sync has started."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "SourceList": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SourceItem"
+            }
+          }
+        }
+      },
+      "SourceRef": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "kind"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "SourceToken": {
+        "type": "object",
+        "description": "The token is shown once. petak only keeps a hash of it.",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "collectorFile": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`petak-collector.yaml`, with the token inside."
+          },
+          "id": {
+            "type": "string"
+          },
+          "token": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "Step": {
+        "type": "object",
+        "description": "One step of a route. `from` needs `to`.",
+        "required": [
+          "from",
+          "to",
+          "flows",
+          "proof"
+        ],
+        "properties": {
+          "flows": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "from": {
+            "$ref": "#/components/schemas/GroupName"
+          },
+          "proof": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Proof"
+            }
+          },
+          "to": {
+            "$ref": "#/components/schemas/GroupName"
+          }
+        }
+      },
+      "Suggested": {
+        "type": "object",
+        "required": [
+          "team",
+          "reason"
+        ],
+        "properties": {
+          "reason": {
+            "type": "string",
+            "description": "The clue in plain words, such as \"Only payment calls it\"."
+          },
+          "team": {
+            "$ref": "#/components/schemas/TeamRef"
+          }
+        }
+      },
+      "SyncRun": {
+        "type": "object",
+        "required": [
+          "id",
+          "state",
+          "startedAt",
+          "seen",
+          "added",
+          "missing",
+          "problems",
+          "canAccept"
+        ],
+        "properties": {
+          "added": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "canAccept": {
+            "type": "boolean",
+            "description": "An admin can accept that there are far fewer assets than before."
+          },
+          "finishedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "missing": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What went wrong, in plain words."
+          },
+          "seen": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "state": {
+            "$ref": "#/components/schemas/SyncState"
+          }
+        }
+      },
+      "SyncState": {
+        "type": "string",
+        "enum": [
+          "running",
+          "complete",
+          "partial",
+          "failed"
+        ]
+      },
+      "Target": {
+        "type": "object",
+        "required": [
+          "asset",
+          "reversed"
+        ],
+        "properties": {
+          "asset": {
+            "$ref": "#/components/schemas/GroupRef"
+          },
+          "reversed": {
+            "type": "boolean",
+            "description": "There is a route, but it runs the other way."
+          },
+          "steps": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "The number of steps. `None` when there is no route in this direction.",
+            "minimum": 0
+          }
+        }
+      },
+      "Targets": {
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "connected",
+          "graphVersion"
+        ],
+        "properties": {
+          "connected": {
+            "type": "integer",
+            "format": "int32",
+            "description": "How many assets are connected in this direction.",
+            "minimum": 0
+          },
+          "graphVersion": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Target"
+            },
+            "description": "Connected assets first, nearest first. At most 20."
+          },
+          "syncedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32",
+            "description": "How many assets fit what was typed.",
+            "minimum": 0
+          }
+        }
+      },
+      "TeamInput": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "channel": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Where to reach the team, such as `#team-payment`."
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "TeamItem": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "assets",
+          "groups"
+        ],
+        "properties": {
+          "assets": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "channel": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "groups": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "TeamList": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TeamItem"
+            }
+          }
+        }
+      },
+      "TeamRef": {
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "channel": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Where to reach the team, such as `#team-payment`."
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "TeamView": {
+        "type": "object",
+        "required": [
+          "name",
+          "districts",
+          "buildings",
+          "lines",
+          "flows",
+          "graphVersion"
+        ],
+        "properties": {
+          "buildings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ViewBuilding"
+            },
+            "description": "Never more than 40."
+          },
+          "districts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ViewDistrict"
+            }
+          },
+          "flows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FlowRef"
+            }
+          },
+          "graphVersion": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "impact": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ViewImpact"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ViewLine"
+            }
+          },
+          "name": {
+            "type": "string"
+          },
+          "part": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PartRef",
+                "description": "Set when only the inside of one combined building is shown."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "syncedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "team": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TeamRef",
+                "description": "`None` is the view of everything without an owner."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "Unit": {
+        "type": "object",
+        "description": "What one member of a group is called.",
+        "required": [
+          "one",
+          "many"
+        ],
+        "properties": {
+          "many": {
+            "type": "string"
+          },
+          "one": {
+            "type": "string"
+          }
+        }
+      },
+      "UnownedItem": {
+        "type": "object",
+        "required": [
+          "group",
+          "holdsAssets",
+          "holdsGroups"
+        ],
+        "properties": {
+          "group": {
+            "$ref": "#/components/schemas/GroupRef"
+          },
+          "holdsAssets": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Assets that are affected when it fails.",
+            "minimum": 0
+          },
+          "holdsGroups": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "suggestion": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Suggested",
+                "description": "`None` when no clue points to exactly one team."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "UnownedList": {
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "assets",
+          "graphVersion"
+        ],
+        "properties": {
+          "assets": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many assets have no owner, without the filter.",
+            "minimum": 0
+          },
+          "graphVersion": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UnownedItem"
+            },
+            "description": "Highest impact first."
+          },
+          "next": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "syncedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many groups without an owner fit the filter.",
+            "minimum": 0
+          }
+        }
+      },
+      "UserChange": {
+        "type": "object",
+        "required": [
+          "name",
+          "role",
+          "disabled"
+        ],
+        "properties": {
+          "disabled": {
+            "type": "boolean",
+            "description": "A disabled person is signed out at once and cannot sign in."
+          },
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          }
+        }
+      },
+      "UserItem": {
+        "type": "object",
+        "required": [
+          "id",
+          "email",
+          "name",
+          "role",
+          "disabled",
+          "createdAt"
+        ],
+        "properties": {
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "disabled": {
+            "type": "boolean"
+          },
+          "email": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          }
+        }
+      },
+      "UserList": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UserItem"
+            }
+          }
+        }
+      },
+      "ViewBuilding": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "type",
+          "typeName",
+          "district",
+          "assets",
+          "unit",
+          "affectedGroups",
+          "state"
+        ],
+        "properties": {
+          "affectedGroups": {
+            "type": "integer",
+            "format": "int32",
+            "description": "How many groups are affected when it fails. This decides the height.",
+            "minimum": 0
+          },
+          "assets": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many assets it stands for.",
+            "minimum": 0
+          },
+          "combined": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Combined"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "distance": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Steps from the selected asset, when it is affected.",
+            "minimum": 0
+          },
+          "district": {
+            "type": "string",
+            "description": "The ID of its district."
+          },
+          "id": {
+            "type": "string",
+            "description": "The ID of the asset, or the part of a combined building."
+          },
+          "missingSince": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "name": {
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/BuildingState"
+          },
+          "technology": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "An ID from the technology list, when it is known."
+          },
+          "type": {
+            "type": "string"
+          },
+          "typeName": {
+            "type": "string"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/Unit"
+          }
+        }
+      },
+      "ViewDistrict": {
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The ID of the team, or `nobody`."
+          },
+          "name": {
+            "type": "string"
+          },
+          "team": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TeamRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "ViewImpact": {
+        "type": "object",
+        "description": "What the selected asset holds up.",
+        "required": [
+          "asset",
+          "assetCount",
+          "groupCount",
+          "outside",
+          "teams",
+          "partlyHosted",
+          "callsUnknown"
+        ],
+        "properties": {
+          "asset": {
+            "$ref": "#/components/schemas/GroupRef"
+          },
+          "assetCount": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "betterView": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ViewRef",
+                "description": "Another team view that shows more of the affected groups."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "callsUnknown": {
+            "type": "boolean",
+            "description": "It runs software, but no source says what it calls. A person can add that."
+          },
+          "groupCount": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "outside": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Affected groups that this view does not show.",
+            "minimum": 0
+          },
+          "partlyHosted": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Partly"
+            }
+          },
+          "teams": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CallTeam"
+            },
+            "description": "Nearest first."
+          }
+        }
+      },
+      "ViewLine": {
+        "type": "object",
+        "required": [
+          "from",
+          "to",
+          "lanes",
+          "drawn"
+        ],
+        "properties": {
+          "drawn": {
+            "type": "boolean",
+            "description": "False for the lines that matter least when combined buildings have more than 80. The map leaves them out."
+          },
+          "from": {
+            "type": "string",
+            "description": "The IDs of two buildings. `from` needs `to`."
+          },
+          "lanes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Lane"
+            }
+          },
+          "to": {
+            "type": "string"
+          }
+        }
+      },
+      "ViewRef": {
+        "type": "object",
+        "description": "The team view that explains an asset best.",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "teamId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`None` is the view of everything without an owner."
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "session": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "petak_session"
+      },
+      "source_token": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    }
+  },
+  "security": [
+    {
+      "session": []
+    }
+  ]
+}

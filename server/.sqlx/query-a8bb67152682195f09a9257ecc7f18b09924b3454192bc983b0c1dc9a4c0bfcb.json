@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "TRUNCATE sources, teams, flows RESTART IDENTITY CASCADE",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "a8bb67152682195f09a9257ecc7f18b09924b3454192bc983b0c1dc9a4c0bfcb"
+}

@@ -1,0 +1,14 @@
+# Only what the build needs.
+*
+!server
+!web
+!fixtures
+!LICENSE
+!NOTICE
+**/node_modules
+**/target
+**/dist
+**/test-results
+**/playwright-report
+**/*.md
+!web/src/icons/README.md

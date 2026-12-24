@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM assets WHERE parent_id IS NOT NULL AND missing_since < $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "1215e0740e1b286f9be5ad64ef597bc1376ebe2d1911c6f6c23d02ce6ded8d96"
+}

@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE sync_runs SET status = 'failed', finished_at = $2, problems = $3 WHERE id = $1 AND status = 'running'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Timestamptz",
+        "Jsonb"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a63839a5e18ee0e50a6d869bb6b66e4d2b6e3f1b7898e8d7c2f586caa0603670"
+}

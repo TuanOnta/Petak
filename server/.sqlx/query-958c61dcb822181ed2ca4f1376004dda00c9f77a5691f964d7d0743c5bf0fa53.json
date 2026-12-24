@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "ANALYZE assets",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "958c61dcb822181ed2ca4f1376004dda00c9f77a5691f964d7d0743c5bf0fa53"
+}

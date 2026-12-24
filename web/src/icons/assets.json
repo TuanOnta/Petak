@@ -1,0 +1,2505 @@
+[
+  {
+    "id": "load-balancer",
+    "name": "Load balancer",
+    "group": "network",
+    "file": "assets/network/load-balancer.svg",
+    "building": "net"
+  },
+  {
+    "id": "network-load-balancer",
+    "name": "Network load balancer",
+    "group": "network",
+    "file": "assets/network/network-load-balancer.svg",
+    "building": "net"
+  },
+  {
+    "id": "application-load-balancer",
+    "name": "Application load balancer",
+    "group": "network",
+    "file": "assets/network/application-load-balancer.svg",
+    "building": "net"
+  },
+  {
+    "id": "internal-load-balancer",
+    "name": "Internal load balancer",
+    "group": "network",
+    "file": "assets/network/internal-load-balancer.svg",
+    "building": "net"
+  },
+  {
+    "id": "ingress",
+    "name": "Ingress",
+    "group": "network",
+    "file": "assets/network/ingress.svg",
+    "building": "gate",
+    "kubernetesKind": "Ingress"
+  },
+  {
+    "id": "gateway",
+    "name": "Gateway",
+    "group": "network",
+    "file": "assets/network/gateway.svg",
+    "building": "gate",
+    "kubernetesKind": "Gateway"
+  },
+  {
+    "id": "api-gateway",
+    "name": "API gateway",
+    "group": "network",
+    "file": "assets/network/api-gateway.svg",
+    "building": "gate"
+  },
+  {
+    "id": "internet-gateway",
+    "name": "Internet gateway",
+    "group": "network",
+    "file": "assets/network/internet-gateway.svg",
+    "building": "gate"
+  },
+  {
+    "id": "egress-gateway",
+    "name": "Egress gateway",
+    "group": "network",
+    "file": "assets/network/egress-gateway.svg",
+    "building": "gate"
+  },
+  {
+    "id": "nat-gateway",
+    "name": "NAT gateway",
+    "group": "network",
+    "file": "assets/network/nat-gateway.svg",
+    "building": "gate"
+  },
+  {
+    "id": "transit-gateway",
+    "name": "Transit gateway",
+    "group": "network",
+    "file": "assets/network/transit-gateway.svg",
+    "building": "gate"
+  },
+  {
+    "id": "reverse-proxy",
+    "name": "Reverse proxy",
+    "group": "network",
+    "file": "assets/network/reverse-proxy.svg",
+    "building": "net"
+  },
+  {
+    "id": "forward-proxy",
+    "name": "Forward proxy",
+    "group": "network",
+    "file": "assets/network/forward-proxy.svg",
+    "building": "net"
+  },
+  {
+    "id": "sidecar-proxy",
+    "name": "Sidecar proxy",
+    "group": "network",
+    "file": "assets/network/sidecar-proxy.svg",
+    "building": "net"
+  },
+  {
+    "id": "service-mesh",
+    "name": "Service mesh",
+    "group": "network",
+    "file": "assets/network/service-mesh.svg",
+    "building": "net"
+  },
+  {
+    "id": "cdn",
+    "name": "CDN",
+    "group": "network",
+    "file": "assets/network/cdn.svg",
+    "building": "net"
+  },
+  {
+    "id": "dns-zone",
+    "name": "DNS zone",
+    "group": "network",
+    "file": "assets/network/dns-zone.svg",
+    "building": "net"
+  },
+  {
+    "id": "dns-record",
+    "name": "DNS record",
+    "group": "network",
+    "file": "assets/network/dns-record.svg",
+    "building": "net"
+  },
+  {
+    "id": "dns-resolver",
+    "name": "DNS resolver",
+    "group": "network",
+    "file": "assets/network/dns-resolver.svg",
+    "building": "net"
+  },
+  {
+    "id": "firewall",
+    "name": "Firewall",
+    "group": "network",
+    "file": "assets/network/firewall.svg",
+    "building": "gate"
+  },
+  {
+    "id": "firewall-rule",
+    "name": "Firewall rule",
+    "group": "network",
+    "file": "assets/network/firewall-rule.svg",
+    "building": "gate"
+  },
+  {
+    "id": "web-application-firewall",
+    "name": "Web application firewall",
+    "group": "network",
+    "file": "assets/network/web-application-firewall.svg",
+    "building": "gate"
+  },
+  {
+    "id": "ddos-protection",
+    "name": "DDoS protection",
+    "group": "network",
+    "file": "assets/network/ddos-protection.svg",
+    "building": "gate"
+  },
+  {
+    "id": "network-policy",
+    "name": "Network policy",
+    "group": "network",
+    "file": "assets/network/network-policy.svg",
+    "building": "gate",
+    "kubernetesKind": "NetworkPolicy"
+  },
+  {
+    "id": "virtual-network",
+    "name": "Virtual network (VPC)",
+    "group": "network",
+    "file": "assets/network/virtual-network.svg",
+    "building": "net"
+  },
+  {
+    "id": "subnet",
+    "name": "Subnet",
+    "group": "network",
+    "file": "assets/network/subnet.svg",
+    "building": "net"
+  },
+  {
+    "id": "network-segment",
+    "name": "Network segment",
+    "group": "network",
+    "file": "assets/network/network-segment.svg",
+    "building": "net"
+  },
+  {
+    "id": "route-table",
+    "name": "Route table",
+    "group": "network",
+    "file": "assets/network/route-table.svg",
+    "building": "net"
+  },
+  {
+    "id": "router",
+    "name": "Router",
+    "group": "network",
+    "file": "assets/network/router.svg",
+    "building": "net"
+  },
+  {
+    "id": "network-switch",
+    "name": "Network switch",
+    "group": "network",
+    "file": "assets/network/network-switch.svg",
+    "building": "net"
+  },
+  {
+    "id": "wireless-router",
+    "name": "Wireless router",
+    "group": "network",
+    "file": "assets/network/wireless-router.svg",
+    "building": "net"
+  },
+  {
+    "id": "access-point",
+    "name": "Access point",
+    "group": "network",
+    "file": "assets/network/access-point.svg",
+    "building": "net"
+  },
+  {
+    "id": "vpn-gateway",
+    "name": "VPN gateway",
+    "group": "network",
+    "file": "assets/network/vpn-gateway.svg",
+    "building": "gate"
+  },
+  {
+    "id": "vpn-tunnel",
+    "name": "VPN tunnel",
+    "group": "network",
+    "file": "assets/network/vpn-tunnel.svg",
+    "building": "net"
+  },
+  {
+    "id": "network-peering",
+    "name": "Network peering",
+    "group": "network",
+    "file": "assets/network/network-peering.svg",
+    "building": "net"
+  },
+  {
+    "id": "private-link",
+    "name": "Private link",
+    "group": "network",
+    "file": "assets/network/private-link.svg",
+    "building": "net"
+  },
+  {
+    "id": "ip-address",
+    "name": "IP address",
+    "group": "network",
+    "file": "assets/network/ip-address.svg",
+    "building": "net"
+  },
+  {
+    "id": "ip-range",
+    "name": "IP range",
+    "group": "network",
+    "file": "assets/network/ip-range.svg",
+    "building": "net"
+  },
+  {
+    "id": "network-interface",
+    "name": "Network interface",
+    "group": "network",
+    "file": "assets/network/network-interface.svg",
+    "building": "net"
+  },
+  {
+    "id": "network-port",
+    "name": "Network port",
+    "group": "network",
+    "file": "assets/network/network-port.svg",
+    "building": "net"
+  },
+  {
+    "id": "network-flow",
+    "name": "Network flow",
+    "group": "network",
+    "file": "assets/network/network-flow.svg",
+    "building": "net"
+  },
+  {
+    "id": "internet",
+    "name": "Internet",
+    "group": "network",
+    "file": "assets/network/internet.svg",
+    "building": "net"
+  },
+  {
+    "id": "server",
+    "name": "Server",
+    "group": "compute",
+    "file": "assets/compute/server.svg",
+    "building": "vm"
+  },
+  {
+    "id": "tower-server",
+    "name": "Tower server",
+    "group": "compute",
+    "file": "assets/compute/tower-server.svg",
+    "building": "vm"
+  },
+  {
+    "id": "rack-server",
+    "name": "Rack server (1U)",
+    "group": "compute",
+    "file": "assets/compute/rack-server.svg",
+    "building": "vm"
+  },
+  {
+    "id": "server-rack",
+    "name": "Server rack",
+    "group": "compute",
+    "file": "assets/compute/server-rack.svg",
+    "building": "vm"
+  },
+  {
+    "id": "blade-chassis",
+    "name": "Blade chassis",
+    "group": "compute",
+    "file": "assets/compute/blade-chassis.svg",
+    "building": "vm"
+  },
+  {
+    "id": "mainframe",
+    "name": "Mainframe",
+    "group": "compute",
+    "file": "assets/compute/mainframe.svg",
+    "building": "vm"
+  },
+  {
+    "id": "data-center",
+    "name": "Data center",
+    "group": "compute",
+    "file": "assets/compute/data-center.svg",
+    "building": "vm"
+  },
+  {
+    "id": "virtual-machine",
+    "name": "Virtual machine",
+    "group": "compute",
+    "file": "assets/compute/virtual-machine.svg",
+    "building": "vm"
+  },
+  {
+    "id": "vm-template",
+    "name": "VM template",
+    "group": "compute",
+    "file": "assets/compute/vm-template.svg",
+    "building": "vm"
+  },
+  {
+    "id": "vm-snapshot",
+    "name": "VM snapshot",
+    "group": "compute",
+    "file": "assets/compute/vm-snapshot.svg",
+    "building": "vm"
+  },
+  {
+    "id": "spot-instance",
+    "name": "Spot instance",
+    "group": "compute",
+    "file": "assets/compute/spot-instance.svg",
+    "building": "vm"
+  },
+  {
+    "id": "reserved-instance",
+    "name": "Reserved instance",
+    "group": "compute",
+    "file": "assets/compute/reserved-instance.svg",
+    "building": "vm"
+  },
+  {
+    "id": "hypervisor",
+    "name": "Hypervisor",
+    "group": "compute",
+    "file": "assets/compute/hypervisor.svg",
+    "building": "vm"
+  },
+  {
+    "id": "autoscaling-group",
+    "name": "Autoscaling group",
+    "group": "compute",
+    "file": "assets/compute/autoscaling-group.svg",
+    "building": "work"
+  },
+  {
+    "id": "serverless-function",
+    "name": "Serverless function",
+    "group": "compute",
+    "file": "assets/compute/serverless-function.svg",
+    "building": "work"
+  },
+  {
+    "id": "container",
+    "name": "Container",
+    "group": "compute",
+    "file": "assets/compute/container.svg",
+    "building": "work"
+  },
+  {
+    "id": "container-image",
+    "name": "Container image",
+    "group": "compute",
+    "file": "assets/compute/container-image.svg",
+    "building": "work"
+  },
+  {
+    "id": "container-host",
+    "name": "Container host",
+    "group": "compute",
+    "file": "assets/compute/container-host.svg",
+    "building": "vm"
+  },
+  {
+    "id": "batch-job",
+    "name": "Batch job",
+    "group": "compute",
+    "file": "assets/compute/batch-job.svg",
+    "building": "work"
+  },
+  {
+    "id": "compute-cluster",
+    "name": "Compute cluster",
+    "group": "compute",
+    "file": "assets/compute/compute-cluster.svg",
+    "building": "vm"
+  },
+  {
+    "id": "cpu",
+    "name": "CPU",
+    "group": "compute",
+    "file": "assets/compute/cpu.svg",
+    "building": "vm"
+  },
+  {
+    "id": "gpu",
+    "name": "GPU",
+    "group": "compute",
+    "file": "assets/compute/gpu.svg",
+    "building": "vm"
+  },
+  {
+    "id": "ai-accelerator",
+    "name": "AI accelerator",
+    "group": "compute",
+    "file": "assets/compute/ai-accelerator.svg",
+    "building": "vm"
+  },
+  {
+    "id": "fpga",
+    "name": "FPGA",
+    "group": "compute",
+    "file": "assets/compute/fpga.svg",
+    "building": "vm"
+  },
+  {
+    "id": "single-board-computer",
+    "name": "Single-board computer",
+    "group": "compute",
+    "file": "assets/compute/single-board-computer.svg",
+    "building": "vm"
+  },
+  {
+    "id": "edge-node",
+    "name": "Edge node",
+    "group": "compute",
+    "file": "assets/compute/edge-node.svg",
+    "building": "vm"
+  },
+  {
+    "id": "bastion-host",
+    "name": "Bastion host",
+    "group": "compute",
+    "file": "assets/compute/bastion-host.svg",
+    "building": "gate"
+  },
+  {
+    "id": "jump-host",
+    "name": "Jump host",
+    "group": "compute",
+    "file": "assets/compute/jump-host.svg",
+    "building": "gate"
+  },
+  {
+    "id": "workstation",
+    "name": "Workstation",
+    "group": "compute",
+    "file": "assets/compute/workstation.svg",
+    "building": "vm"
+  },
+  {
+    "id": "laptop",
+    "name": "Laptop",
+    "group": "compute",
+    "file": "assets/compute/laptop.svg",
+    "building": "vm"
+  },
+  {
+    "id": "virtual-desktop",
+    "name": "Virtual desktop",
+    "group": "compute",
+    "file": "assets/compute/virtual-desktop.svg",
+    "building": "vm"
+  },
+  {
+    "id": "remote-session",
+    "name": "Remote session",
+    "group": "compute",
+    "file": "assets/compute/remote-session.svg",
+    "building": "vm"
+  },
+  {
+    "id": "kubernetes-cluster",
+    "name": "Kubernetes cluster",
+    "group": "kubernetes",
+    "file": "assets/kubernetes/kubernetes-cluster.svg",
+    "building": "vm"
+  },
+  {
+    "id": "kubernetes-control-plane",
+    "name": "Control plane",
+    "group": "kubernetes",
+    "file": "assets/kubernetes/kubernetes-control-plane.svg",
+    "building": "vm"
+  },
+  {
+    "id": "kubernetes-node",
+    "name": "Node",
+    "group": "kubernetes",
+    "file": "assets/kubernetes/kubernetes-node.svg",
+    "building": "vm",
+    "kubernetesKind": "Node"
+  },
+  {
+    "id": "kubernetes-node-pool",
+    "name": "Node pool",
+    "group": "kubernetes",
+    "file": "assets/kubernetes/kubernetes-node-pool.svg",
+    "building": "vm"
+  },
+  {
+    "id": "kubernetes-namespace",
+    "name": "Namespace",
+    "group": "kubernetes",
+    "file": "assets/kubernetes/kubernetes-namespace.svg",
+    "building": "svc",
+    "kubernetesKind": "Namespace"
+  },
+  {
+    "id": "workload",
+    "name": "Workload",
+    "group": "kubernetes",
+    "file": "assets/kubernetes/workload.svg",
+    "building": "work"
+  },
+  {
+    "id": "pod",
+    "name": "Pod",
+    "group": "kubernetes",
+    "file": "assets/kubernetes/pod.svg",
+    "building": "work",
+    "kubernetesKind": "Pod"
+  },
+  {
+    "id": "deployment",
+    "name": "Deployment",
+    "group": "kubernetes",
+    "file": "assets/kubernetes/deployment.svg",
+    "building": "work",
+    "kubernetesKind": "Deployment"
+  },
+  {
+    "id": "statefulset",
+    "name": "StatefulSet",
+    "group": "kubernetes",
+    "file": "assets/kubernetes/statefulset.svg",
+    "building": "work",
+    "kubernetesKind": "StatefulSet"
+  },
+  {
+    "id": "daemonset",
+    "name": "DaemonSet",
+    "group": "kubernetes",
+    "file": "assets/kubernetes/daemonset.svg",
+    "building": "work",
+    "kubernetesKind": "DaemonSet"
+  },
+  {
+    "id": "replicaset",
+    "name": "ReplicaSet",
+    "group": "kubernetes",
+    "file": "assets/kubernetes/replicaset.svg",
+    "building": "work",
+    "kubernetesKind": "ReplicaSet"
+  },
+  {
+    "id": "job",
+    "name": "Job",
+    "group": "kubernetes",
+    "file": "assets/kubernetes/job.svg",
+    "building": "work",
+    "kubernetesKind": "Job"
+  },
+  {
+    "id": "cronjob",
+    "name": "CronJob",
+    "group": "kubernetes",
+    "file": "assets/kubernetes/cronjob.svg",
+    "building": "work",
+    "kubernetesKind": "CronJob"
+  },
+  {
+    "id": "kubernetes-service",
+    "name": "Kubernetes service",
+    "group": "kubernetes",
+    "file": "assets/kubernetes/kubernetes-service.svg",
+    "building": "svc",
+    "kubernetesKind": "Service"
+  },
+  {
+    "id": "endpoint-slice",
+    "name": "EndpointSlice",
+    "group": "kubernetes",
+    "file": "assets/kubernetes/endpoint-slice.svg",
+    "building": "svc",
+    "kubernetesKind": "EndpointSlice"
+  },
+  {
+    "id": "http-route",
+    "name": "HTTPRoute",
+    "group": "kubernetes",
+    "file": "assets/kubernetes/http-route.svg",
+    "building": "gate",
+    "kubernetesKind": "HTTPRoute"
+  },
+  {
+    "id": "configmap",
+    "name": "ConfigMap",
+    "group": "kubernetes",
+    "file": "assets/kubernetes/configmap.svg",
+    "building": "svc",
+    "kubernetesKind": "ConfigMap"
+  },
+  {
+    "id": "kubernetes-secret",
+    "name": "Secret",
+    "group": "kubernetes",
+    "file": "assets/kubernetes/kubernetes-secret.svg",
+    "building": "svc",
+    "kubernetesKind": "Secret"
+  },
+  {
+    "id": "service-account",
+    "name": "ServiceAccount",
+    "group": "kubernetes",
+    "file": "assets/kubernetes/service-account.svg",
+    "building": "svc",
+    "kubernetesKind": "ServiceAccount"
+  },
+  {
+    "id": "kubernetes-role",
+    "name": "Role",
+    "group": "kubernetes",
+    "file": "assets/kubernetes/kubernetes-role.svg",
+    "building": "svc",
+    "kubernetesKind": "Role"
+  },
+  {
+    "id": "role-binding",
+    "name": "RoleBinding",
+    "group": "kubernetes",
+    "file": "assets/kubernetes/role-binding.svg",
+    "building": "svc",
+    "kubernetesKind": "RoleBinding"
+  },
+  {
+    "id": "cluster-role",
+    "name": "ClusterRole",
+    "group": "kubernetes",
+    "file": "assets/kubernetes/cluster-role.svg",
+    "building": "svc",
+    "kubernetesKind": "ClusterRole"
+  },
+  {
+    "id": "persistent-volume",
+    "name": "PersistentVolume",
+    "group": "kubernetes",
+    "file": "assets/kubernetes/persistent-volume.svg",
+    "building": "db",
+    "kubernetesKind": "PersistentVolume"
+  },
+  {
+    "id": "persistent-volume-claim",
+    "name": "PersistentVolumeClaim",
+    "group": "kubernetes",
+    "file": "assets/kubernetes/persistent-volume-claim.svg",
+    "building": "db",
+    "kubernetesKind": "PersistentVolumeClaim"
+  },
+  {
+    "id": "storage-class",
+    "name": "StorageClass",
+    "group": "kubernetes",
+    "file": "assets/kubernetes/storage-class.svg",
+    "building": "db",
+    "kubernetesKind": "StorageClass"
+  },
+  {
+    "id": "horizontal-pod-autoscaler",
+    "name": "HorizontalPodAutoscaler",
+    "group": "kubernetes",
+    "file": "assets/kubernetes/horizontal-pod-autoscaler.svg",
+    "building": "work",
+    "kubernetesKind": "HorizontalPodAutoscaler"
+  },
+  {
+    "id": "vertical-pod-autoscaler",
+    "name": "VerticalPodAutoscaler",
+    "group": "kubernetes",
+    "file": "assets/kubernetes/vertical-pod-autoscaler.svg",
+    "building": "work",
+    "kubernetesKind": "VerticalPodAutoscaler"
+  },
+  {
+    "id": "pod-disruption-budget",
+    "name": "PodDisruptionBudget",
+    "group": "kubernetes",
+    "file": "assets/kubernetes/pod-disruption-budget.svg",
+    "building": "work",
+    "kubernetesKind": "PodDisruptionBudget"
+  },
+  {
+    "id": "custom-resource-definition",
+    "name": "CustomResourceDefinition",
+    "group": "kubernetes",
+    "file": "assets/kubernetes/custom-resource-definition.svg",
+    "building": "svc",
+    "kubernetesKind": "CustomResourceDefinition"
+  },
+  {
+    "id": "custom-resource",
+    "name": "Custom resource",
+    "group": "kubernetes",
+    "file": "assets/kubernetes/custom-resource.svg",
+    "building": "svc"
+  },
+  {
+    "id": "kubernetes-operator",
+    "name": "Operator",
+    "group": "kubernetes",
+    "file": "assets/kubernetes/kubernetes-operator.svg",
+    "building": "work"
+  },
+  {
+    "id": "kubernetes-scheduler",
+    "name": "Cluster scheduler",
+    "group": "kubernetes",
+    "file": "assets/kubernetes/kubernetes-scheduler.svg",
+    "building": "work"
+  },
+  {
+    "id": "kubernetes-addon",
+    "name": "Cluster add-on",
+    "group": "kubernetes",
+    "file": "assets/kubernetes/kubernetes-addon.svg",
+    "building": "work"
+  },
+  {
+    "id": "admission-webhook",
+    "name": "Admission webhook",
+    "group": "kubernetes",
+    "file": "assets/kubernetes/admission-webhook.svg",
+    "building": "gate",
+    "kubernetesKind": "ValidatingWebhookConfiguration"
+  },
+  {
+    "id": "cluster-state-store",
+    "name": "Cluster state store",
+    "group": "kubernetes",
+    "file": "assets/kubernetes/cluster-state-store.svg",
+    "building": "db"
+  },
+  {
+    "id": "helm-release",
+    "name": "Chart release",
+    "group": "kubernetes",
+    "file": "assets/kubernetes/helm-release.svg",
+    "building": "work"
+  },
+  {
+    "id": "resource-quota",
+    "name": "ResourceQuota",
+    "group": "kubernetes",
+    "file": "assets/kubernetes/resource-quota.svg",
+    "building": "svc",
+    "kubernetesKind": "ResourceQuota"
+  },
+  {
+    "id": "limit-range",
+    "name": "LimitRange",
+    "group": "kubernetes",
+    "file": "assets/kubernetes/limit-range.svg",
+    "building": "svc",
+    "kubernetesKind": "LimitRange"
+  },
+  {
+    "id": "priority-class",
+    "name": "PriorityClass",
+    "group": "kubernetes",
+    "file": "assets/kubernetes/priority-class.svg",
+    "building": "svc",
+    "kubernetesKind": "PriorityClass"
+  },
+  {
+    "id": "database",
+    "name": "Database",
+    "group": "data",
+    "file": "assets/data/database.svg",
+    "building": "db"
+  },
+  {
+    "id": "relational-database",
+    "name": "Relational database",
+    "group": "data",
+    "file": "assets/data/relational-database.svg",
+    "building": "db"
+  },
+  {
+    "id": "document-database",
+    "name": "Document database",
+    "group": "data",
+    "file": "assets/data/document-database.svg",
+    "building": "db"
+  },
+  {
+    "id": "key-value-store",
+    "name": "Key-value store",
+    "group": "data",
+    "file": "assets/data/key-value-store.svg",
+    "building": "db"
+  },
+  {
+    "id": "graph-database",
+    "name": "Graph database",
+    "group": "data",
+    "file": "assets/data/graph-database.svg",
+    "building": "db"
+  },
+  {
+    "id": "time-series-database",
+    "name": "Time-series database",
+    "group": "data",
+    "file": "assets/data/time-series-database.svg",
+    "building": "db"
+  },
+  {
+    "id": "vector-database",
+    "name": "Vector database",
+    "group": "data",
+    "file": "assets/data/vector-database.svg",
+    "building": "db"
+  },
+  {
+    "id": "wide-column-database",
+    "name": "Wide-column database",
+    "group": "data",
+    "file": "assets/data/wide-column-database.svg",
+    "building": "db"
+  },
+  {
+    "id": "spatial-database",
+    "name": "Spatial database",
+    "group": "data",
+    "file": "assets/data/spatial-database.svg",
+    "building": "db"
+  },
+  {
+    "id": "in-memory-database",
+    "name": "In-memory database",
+    "group": "data",
+    "file": "assets/data/in-memory-database.svg",
+    "building": "db"
+  },
+  {
+    "id": "primary-database",
+    "name": "Primary database",
+    "group": "data",
+    "file": "assets/data/primary-database.svg",
+    "building": "db"
+  },
+  {
+    "id": "read-replica",
+    "name": "Read replica",
+    "group": "data",
+    "file": "assets/data/read-replica.svg",
+    "building": "db"
+  },
+  {
+    "id": "database-cluster",
+    "name": "Database cluster",
+    "group": "data",
+    "file": "assets/data/database-cluster.svg",
+    "building": "db"
+  },
+  {
+    "id": "database-backup",
+    "name": "Database backup",
+    "group": "data",
+    "file": "assets/data/database-backup.svg",
+    "building": "db"
+  },
+  {
+    "id": "database-migration",
+    "name": "Database migration",
+    "group": "data",
+    "file": "assets/data/database-migration.svg",
+    "building": "db"
+  },
+  {
+    "id": "database-proxy",
+    "name": "Database proxy",
+    "group": "data",
+    "file": "assets/data/database-proxy.svg",
+    "building": "db"
+  },
+  {
+    "id": "connection-pool",
+    "name": "Connection pool",
+    "group": "data",
+    "file": "assets/data/connection-pool.svg",
+    "building": "db"
+  },
+  {
+    "id": "database-user",
+    "name": "Database user",
+    "group": "data",
+    "file": "assets/data/database-user.svg",
+    "building": "db"
+  },
+  {
+    "id": "stored-procedure",
+    "name": "Stored procedure",
+    "group": "data",
+    "file": "assets/data/stored-procedure.svg",
+    "building": "db"
+  },
+  {
+    "id": "change-data-capture",
+    "name": "Change data capture",
+    "group": "data",
+    "file": "assets/data/change-data-capture.svg",
+    "building": "queue"
+  },
+  {
+    "id": "cache",
+    "name": "Cache",
+    "group": "data",
+    "file": "assets/data/cache.svg",
+    "building": "cache"
+  },
+  {
+    "id": "distributed-cache",
+    "name": "Distributed cache",
+    "group": "data",
+    "file": "assets/data/distributed-cache.svg",
+    "building": "cache"
+  },
+  {
+    "id": "session-store",
+    "name": "Session store",
+    "group": "data",
+    "file": "assets/data/session-store.svg",
+    "building": "cache"
+  },
+  {
+    "id": "database-table",
+    "name": "Table",
+    "group": "data",
+    "file": "assets/data/database-table.svg",
+    "building": "db"
+  },
+  {
+    "id": "database-view",
+    "name": "View",
+    "group": "data",
+    "file": "assets/data/database-view.svg",
+    "building": "db"
+  },
+  {
+    "id": "database-schema",
+    "name": "Schema",
+    "group": "data",
+    "file": "assets/data/database-schema.svg",
+    "building": "db"
+  },
+  {
+    "id": "data-warehouse",
+    "name": "Data warehouse",
+    "group": "data",
+    "file": "assets/data/data-warehouse.svg",
+    "building": "db"
+  },
+  {
+    "id": "data-lake",
+    "name": "Data lake",
+    "group": "data",
+    "file": "assets/data/data-lake.svg",
+    "building": "db"
+  },
+  {
+    "id": "search-index",
+    "name": "Search index",
+    "group": "data",
+    "file": "assets/data/search-index.svg",
+    "building": "db"
+  },
+  {
+    "id": "etl-job",
+    "name": "ETL job",
+    "group": "data",
+    "file": "assets/data/etl-job.svg",
+    "building": "work"
+  },
+  {
+    "id": "data-pipeline",
+    "name": "Data pipeline",
+    "group": "data",
+    "file": "assets/data/data-pipeline.svg",
+    "building": "work"
+  },
+  {
+    "id": "stream-processor",
+    "name": "Stream processor",
+    "group": "data",
+    "file": "assets/data/stream-processor.svg",
+    "building": "work"
+  },
+  {
+    "id": "data-quality-check",
+    "name": "Data quality check",
+    "group": "data",
+    "file": "assets/data/data-quality-check.svg",
+    "building": "work"
+  },
+  {
+    "id": "saved-query",
+    "name": "Saved query",
+    "group": "data",
+    "file": "assets/data/saved-query.svg",
+    "building": "db"
+  },
+  {
+    "id": "data-lineage",
+    "name": "Data lineage",
+    "group": "data",
+    "file": "assets/data/data-lineage.svg",
+    "building": "db"
+  },
+  {
+    "id": "data-catalog",
+    "name": "Data catalog",
+    "group": "data",
+    "file": "assets/data/data-catalog.svg",
+    "building": "db"
+  },
+  {
+    "id": "notebook",
+    "name": "Notebook",
+    "group": "data",
+    "file": "assets/data/notebook.svg",
+    "building": "work"
+  },
+  {
+    "id": "dataset",
+    "name": "Dataset",
+    "group": "data",
+    "file": "assets/data/dataset.svg",
+    "building": "db"
+  },
+  {
+    "id": "bi-report",
+    "name": "BI report",
+    "group": "data",
+    "file": "assets/data/bi-report.svg",
+    "building": "svc"
+  },
+  {
+    "id": "object-storage",
+    "name": "Object storage bucket",
+    "group": "storage",
+    "file": "assets/storage/object-storage.svg",
+    "building": "db"
+  },
+  {
+    "id": "public-bucket",
+    "name": "Public bucket",
+    "group": "storage",
+    "file": "assets/storage/public-bucket.svg",
+    "building": "db"
+  },
+  {
+    "id": "archive-bucket",
+    "name": "Archive bucket",
+    "group": "storage",
+    "file": "assets/storage/archive-bucket.svg",
+    "building": "db"
+  },
+  {
+    "id": "bucket-replication",
+    "name": "Bucket replication",
+    "group": "storage",
+    "file": "assets/storage/bucket-replication.svg",
+    "building": "db"
+  },
+  {
+    "id": "bucket-lifecycle-rule",
+    "name": "Bucket lifecycle rule",
+    "group": "storage",
+    "file": "assets/storage/bucket-lifecycle-rule.svg",
+    "building": "db"
+  },
+  {
+    "id": "block-disk",
+    "name": "Block disk",
+    "group": "storage",
+    "file": "assets/storage/block-disk.svg",
+    "building": "db"
+  },
+  {
+    "id": "hard-drive",
+    "name": "Hard drive",
+    "group": "storage",
+    "file": "assets/storage/hard-drive.svg",
+    "building": "db"
+  },
+  {
+    "id": "solid-state-drive",
+    "name": "Solid-state drive",
+    "group": "storage",
+    "file": "assets/storage/solid-state-drive.svg",
+    "building": "db"
+  },
+  {
+    "id": "encrypted-disk",
+    "name": "Encrypted disk",
+    "group": "storage",
+    "file": "assets/storage/encrypted-disk.svg",
+    "building": "db"
+  },
+  {
+    "id": "disk-snapshot",
+    "name": "Disk snapshot",
+    "group": "storage",
+    "file": "assets/storage/disk-snapshot.svg",
+    "building": "db"
+  },
+  {
+    "id": "file-system",
+    "name": "File system",
+    "group": "storage",
+    "file": "assets/storage/file-system.svg",
+    "building": "db"
+  },
+  {
+    "id": "file-share",
+    "name": "File share",
+    "group": "storage",
+    "file": "assets/storage/file-share.svg",
+    "building": "db"
+  },
+  {
+    "id": "network-attached-storage",
+    "name": "Network-attached storage",
+    "group": "storage",
+    "file": "assets/storage/network-attached-storage.svg",
+    "building": "db"
+  },
+  {
+    "id": "storage-array",
+    "name": "Storage array (SAN)",
+    "group": "storage",
+    "file": "assets/storage/storage-array.svg",
+    "building": "db"
+  },
+  {
+    "id": "tape-library",
+    "name": "Tape library",
+    "group": "storage",
+    "file": "assets/storage/tape-library.svg",
+    "building": "db"
+  },
+  {
+    "id": "backup",
+    "name": "Backup",
+    "group": "storage",
+    "file": "assets/storage/backup.svg",
+    "building": "db"
+  },
+  {
+    "id": "backup-vault",
+    "name": "Backup vault",
+    "group": "storage",
+    "file": "assets/storage/backup-vault.svg",
+    "building": "db"
+  },
+  {
+    "id": "backup-policy",
+    "name": "Backup policy",
+    "group": "storage",
+    "file": "assets/storage/backup-policy.svg",
+    "building": "db"
+  },
+  {
+    "id": "archive",
+    "name": "Archive",
+    "group": "storage",
+    "file": "assets/storage/archive.svg",
+    "building": "db"
+  },
+  {
+    "id": "file-transfer",
+    "name": "File transfer (SFTP)",
+    "group": "storage",
+    "file": "assets/storage/file-transfer.svg",
+    "building": "work"
+  },
+  {
+    "id": "shared-folder",
+    "name": "Shared folder",
+    "group": "storage",
+    "file": "assets/storage/shared-folder.svg",
+    "building": "db"
+  },
+  {
+    "id": "queue",
+    "name": "Queue",
+    "group": "messaging",
+    "file": "assets/messaging/queue.svg",
+    "building": "queue"
+  },
+  {
+    "id": "dead-letter-queue",
+    "name": "Dead-letter queue",
+    "group": "messaging",
+    "file": "assets/messaging/dead-letter-queue.svg",
+    "building": "queue"
+  },
+  {
+    "id": "delay-queue",
+    "name": "Delay queue",
+    "group": "messaging",
+    "file": "assets/messaging/delay-queue.svg",
+    "building": "queue"
+  },
+  {
+    "id": "priority-queue",
+    "name": "Priority queue",
+    "group": "messaging",
+    "file": "assets/messaging/priority-queue.svg",
+    "building": "queue"
+  },
+  {
+    "id": "message-producer",
+    "name": "Message producer",
+    "group": "messaging",
+    "file": "assets/messaging/message-producer.svg",
+    "building": "work"
+  },
+  {
+    "id": "message-consumer",
+    "name": "Message consumer",
+    "group": "messaging",
+    "file": "assets/messaging/message-consumer.svg",
+    "building": "work"
+  },
+  {
+    "id": "subscription",
+    "name": "Subscription",
+    "group": "messaging",
+    "file": "assets/messaging/subscription.svg",
+    "building": "queue"
+  },
+  {
+    "id": "mail-queue",
+    "name": "Mail queue",
+    "group": "messaging",
+    "file": "assets/messaging/mail-queue.svg",
+    "building": "queue"
+  },
+  {
+    "id": "topic",
+    "name": "Topic",
+    "group": "messaging",
+    "file": "assets/messaging/topic.svg",
+    "building": "queue"
+  },
+  {
+    "id": "event-bus",
+    "name": "Event bus",
+    "group": "messaging",
+    "file": "assets/messaging/event-bus.svg",
+    "building": "queue"
+  },
+  {
+    "id": "event-stream",
+    "name": "Event stream",
+    "group": "messaging",
+    "file": "assets/messaging/event-stream.svg",
+    "building": "queue"
+  },
+  {
+    "id": "message-broker",
+    "name": "Message broker",
+    "group": "messaging",
+    "file": "assets/messaging/message-broker.svg",
+    "building": "queue"
+  },
+  {
+    "id": "email-service",
+    "name": "Email service",
+    "group": "messaging",
+    "file": "assets/messaging/email-service.svg",
+    "building": "svc"
+  },
+  {
+    "id": "mail-server",
+    "name": "Mail server",
+    "group": "messaging",
+    "file": "assets/messaging/mail-server.svg",
+    "building": "vm"
+  },
+  {
+    "id": "sms-gateway",
+    "name": "SMS gateway",
+    "group": "messaging",
+    "file": "assets/messaging/sms-gateway.svg",
+    "building": "svc"
+  },
+  {
+    "id": "push-notification",
+    "name": "Push notification",
+    "group": "messaging",
+    "file": "assets/messaging/push-notification.svg",
+    "building": "svc"
+  },
+  {
+    "id": "notification-service",
+    "name": "Notification service",
+    "group": "messaging",
+    "file": "assets/messaging/notification-service.svg",
+    "building": "svc"
+  },
+  {
+    "id": "webhook",
+    "name": "Webhook",
+    "group": "messaging",
+    "file": "assets/messaging/webhook.svg",
+    "building": "svc"
+  },
+  {
+    "id": "task-scheduler",
+    "name": "Task scheduler",
+    "group": "messaging",
+    "file": "assets/messaging/task-scheduler.svg",
+    "building": "work"
+  },
+  {
+    "id": "workflow",
+    "name": "Workflow",
+    "group": "messaging",
+    "file": "assets/messaging/workflow.svg",
+    "building": "work"
+  },
+  {
+    "id": "state-machine",
+    "name": "State machine",
+    "group": "messaging",
+    "file": "assets/messaging/state-machine.svg",
+    "building": "work"
+  },
+  {
+    "id": "chat-server",
+    "name": "Chat server",
+    "group": "messaging",
+    "file": "assets/messaging/chat-server.svg",
+    "building": "svc"
+  },
+  {
+    "id": "secrets-manager",
+    "name": "Secrets manager",
+    "group": "security",
+    "file": "assets/security/secrets-manager.svg",
+    "building": "db"
+  },
+  {
+    "id": "certificate",
+    "name": "Certificate",
+    "group": "security",
+    "file": "assets/security/certificate.svg",
+    "building": "svc"
+  },
+  {
+    "id": "certificate-authority",
+    "name": "Certificate authority",
+    "group": "security",
+    "file": "assets/security/certificate-authority.svg",
+    "building": "svc"
+  },
+  {
+    "id": "encryption-key",
+    "name": "Encryption key",
+    "group": "security",
+    "file": "assets/security/encryption-key.svg",
+    "building": "svc"
+  },
+  {
+    "id": "hardware-security-module",
+    "name": "Hardware security module",
+    "group": "security",
+    "file": "assets/security/hardware-security-module.svg",
+    "building": "vm"
+  },
+  {
+    "id": "key-ring",
+    "name": "Key ring",
+    "group": "security",
+    "file": "assets/security/key-ring.svg",
+    "building": "svc"
+  },
+  {
+    "id": "identity-provider",
+    "name": "Identity provider",
+    "group": "security",
+    "file": "assets/security/identity-provider.svg",
+    "building": "svc"
+  },
+  {
+    "id": "user",
+    "name": "User",
+    "group": "security",
+    "file": "assets/security/user.svg",
+    "building": "svc"
+  },
+  {
+    "id": "user-group",
+    "name": "User group",
+    "group": "security",
+    "file": "assets/security/user-group.svg",
+    "building": "svc"
+  },
+  {
+    "id": "privileged-account",
+    "name": "Privileged account",
+    "group": "security",
+    "file": "assets/security/privileged-account.svg",
+    "building": "svc"
+  },
+  {
+    "id": "access-policy",
+    "name": "Access policy",
+    "group": "security",
+    "file": "assets/security/access-policy.svg",
+    "building": "svc"
+  },
+  {
+    "id": "single-sign-on",
+    "name": "Single sign-on",
+    "group": "security",
+    "file": "assets/security/single-sign-on.svg",
+    "building": "gate"
+  },
+  {
+    "id": "multi-factor-auth",
+    "name": "Multi-factor authentication",
+    "group": "security",
+    "file": "assets/security/multi-factor-auth.svg",
+    "building": "gate"
+  },
+  {
+    "id": "access-token",
+    "name": "Access token",
+    "group": "security",
+    "file": "assets/security/access-token.svg",
+    "building": "svc"
+  },
+  {
+    "id": "api-key",
+    "name": "API key",
+    "group": "security",
+    "file": "assets/security/api-key.svg",
+    "building": "svc"
+  },
+  {
+    "id": "password-vault",
+    "name": "Password vault",
+    "group": "security",
+    "file": "assets/security/password-vault.svg",
+    "building": "db"
+  },
+  {
+    "id": "security-group",
+    "name": "Security group",
+    "group": "security",
+    "file": "assets/security/security-group.svg",
+    "building": "gate"
+  },
+  {
+    "id": "security-monitoring",
+    "name": "Security monitoring (SIEM)",
+    "group": "security",
+    "file": "assets/security/security-monitoring.svg",
+    "building": "svc"
+  },
+  {
+    "id": "intrusion-detection",
+    "name": "Intrusion detection",
+    "group": "security",
+    "file": "assets/security/intrusion-detection.svg",
+    "building": "svc"
+  },
+  {
+    "id": "endpoint-protection",
+    "name": "Endpoint protection",
+    "group": "security",
+    "file": "assets/security/endpoint-protection.svg",
+    "building": "svc"
+  },
+  {
+    "id": "malware-protection",
+    "name": "Malware protection",
+    "group": "security",
+    "file": "assets/security/malware-protection.svg",
+    "building": "svc"
+  },
+  {
+    "id": "bot-protection",
+    "name": "Bot protection",
+    "group": "security",
+    "file": "assets/security/bot-protection.svg",
+    "building": "gate"
+  },
+  {
+    "id": "vulnerability-scanner",
+    "name": "Vulnerability scanner",
+    "group": "security",
+    "file": "assets/security/vulnerability-scanner.svg",
+    "building": "work"
+  },
+  {
+    "id": "vulnerability",
+    "name": "Vulnerability",
+    "group": "security",
+    "file": "assets/security/vulnerability.svg",
+    "building": "svc"
+  },
+  {
+    "id": "audit-log",
+    "name": "Audit log",
+    "group": "security",
+    "file": "assets/security/audit-log.svg",
+    "building": "db"
+  },
+  {
+    "id": "honeypot",
+    "name": "Honeypot",
+    "group": "security",
+    "file": "assets/security/honeypot.svg",
+    "building": "vm"
+  },
+  {
+    "id": "data-loss-prevention",
+    "name": "Data loss prevention",
+    "group": "security",
+    "file": "assets/security/data-loss-prevention.svg",
+    "building": "gate"
+  },
+  {
+    "id": "compliance-check",
+    "name": "Compliance check",
+    "group": "security",
+    "file": "assets/security/compliance-check.svg",
+    "building": "svc"
+  },
+  {
+    "id": "metrics",
+    "name": "Metrics",
+    "group": "observability",
+    "file": "assets/observability/metrics.svg",
+    "building": "svc"
+  },
+  {
+    "id": "log-stream",
+    "name": "Log stream",
+    "group": "observability",
+    "file": "assets/observability/log-stream.svg",
+    "building": "queue"
+  },
+  {
+    "id": "log-index",
+    "name": "Log index",
+    "group": "observability",
+    "file": "assets/observability/log-index.svg",
+    "building": "db"
+  },
+  {
+    "id": "log-pipeline",
+    "name": "Log pipeline",
+    "group": "observability",
+    "file": "assets/observability/log-pipeline.svg",
+    "building": "work"
+  },
+  {
+    "id": "traces",
+    "name": "Traces",
+    "group": "observability",
+    "file": "assets/observability/traces.svg",
+    "building": "svc"
+  },
+  {
+    "id": "alert-rule",
+    "name": "Alert rule",
+    "group": "observability",
+    "file": "assets/observability/alert-rule.svg",
+    "building": "svc"
+  },
+  {
+    "id": "dashboard",
+    "name": "Dashboard",
+    "group": "observability",
+    "file": "assets/observability/dashboard.svg",
+    "building": "svc"
+  },
+  {
+    "id": "uptime-check",
+    "name": "Uptime check",
+    "group": "observability",
+    "file": "assets/observability/uptime-check.svg",
+    "building": "svc"
+  },
+  {
+    "id": "status-page",
+    "name": "Status page",
+    "group": "observability",
+    "file": "assets/observability/status-page.svg",
+    "building": "svc"
+  },
+  {
+    "id": "synthetic-test",
+    "name": "Synthetic test",
+    "group": "observability",
+    "file": "assets/observability/synthetic-test.svg",
+    "building": "work"
+  },
+  {
+    "id": "error-tracker",
+    "name": "Error tracker",
+    "group": "observability",
+    "file": "assets/observability/error-tracker.svg",
+    "building": "svc"
+  },
+  {
+    "id": "profiler",
+    "name": "Profiler",
+    "group": "observability",
+    "file": "assets/observability/profiler.svg",
+    "building": "svc"
+  },
+  {
+    "id": "telemetry-collector",
+    "name": "Telemetry collector",
+    "group": "observability",
+    "file": "assets/observability/telemetry-collector.svg",
+    "building": "work"
+  },
+  {
+    "id": "monitoring-agent",
+    "name": "Monitoring agent",
+    "group": "observability",
+    "file": "assets/observability/monitoring-agent.svg",
+    "building": "work"
+  },
+  {
+    "id": "incident",
+    "name": "Incident",
+    "group": "observability",
+    "file": "assets/observability/incident.svg",
+    "building": "svc"
+  },
+  {
+    "id": "on-call-schedule",
+    "name": "On-call schedule",
+    "group": "observability",
+    "file": "assets/observability/on-call-schedule.svg",
+    "building": "svc"
+  },
+  {
+    "id": "service-level-objective",
+    "name": "Service level objective",
+    "group": "observability",
+    "file": "assets/observability/service-level-objective.svg",
+    "building": "svc"
+  },
+  {
+    "id": "code-repository",
+    "name": "Code repository",
+    "group": "delivery",
+    "file": "assets/delivery/code-repository.svg",
+    "building": "db"
+  },
+  {
+    "id": "pull-request",
+    "name": "Pull request",
+    "group": "delivery",
+    "file": "assets/delivery/pull-request.svg",
+    "building": "svc"
+  },
+  {
+    "id": "gitops-sync",
+    "name": "GitOps sync",
+    "group": "delivery",
+    "file": "assets/delivery/gitops-sync.svg",
+    "building": "work"
+  },
+  {
+    "id": "ci-pipeline",
+    "name": "CI pipeline",
+    "group": "delivery",
+    "file": "assets/delivery/ci-pipeline.svg",
+    "building": "work"
+  },
+  {
+    "id": "build-runner",
+    "name": "Build runner",
+    "group": "delivery",
+    "file": "assets/delivery/build-runner.svg",
+    "building": "work"
+  },
+  {
+    "id": "build",
+    "name": "Build",
+    "group": "delivery",
+    "file": "assets/delivery/build.svg",
+    "building": "work"
+  },
+  {
+    "id": "test-suite",
+    "name": "Test suite",
+    "group": "delivery",
+    "file": "assets/delivery/test-suite.svg",
+    "building": "work"
+  },
+  {
+    "id": "code-scanner",
+    "name": "Code scanner",
+    "group": "delivery",
+    "file": "assets/delivery/code-scanner.svg",
+    "building": "work"
+  },
+  {
+    "id": "package-registry",
+    "name": "Package registry",
+    "group": "delivery",
+    "file": "assets/delivery/package-registry.svg",
+    "building": "db"
+  },
+  {
+    "id": "container-registry",
+    "name": "Container registry",
+    "group": "delivery",
+    "file": "assets/delivery/container-registry.svg",
+    "building": "db"
+  },
+  {
+    "id": "artifact-repository",
+    "name": "Artifact repository",
+    "group": "delivery",
+    "file": "assets/delivery/artifact-repository.svg",
+    "building": "db"
+  },
+  {
+    "id": "software-bill-of-materials",
+    "name": "Software bill of materials",
+    "group": "delivery",
+    "file": "assets/delivery/software-bill-of-materials.svg",
+    "building": "db"
+  },
+  {
+    "id": "dependency",
+    "name": "Dependency",
+    "group": "delivery",
+    "file": "assets/delivery/dependency.svg",
+    "building": "svc"
+  },
+  {
+    "id": "release",
+    "name": "Release",
+    "group": "delivery",
+    "file": "assets/delivery/release.svg",
+    "building": "work"
+  },
+  {
+    "id": "feature-flag",
+    "name": "Feature flag",
+    "group": "delivery",
+    "file": "assets/delivery/feature-flag.svg",
+    "building": "svc"
+  },
+  {
+    "id": "infrastructure-stack",
+    "name": "Infrastructure stack",
+    "group": "delivery",
+    "file": "assets/delivery/infrastructure-stack.svg",
+    "building": "svc"
+  },
+  {
+    "id": "configuration",
+    "name": "Configuration",
+    "group": "delivery",
+    "file": "assets/delivery/configuration.svg",
+    "building": "svc"
+  },
+  {
+    "id": "environment",
+    "name": "Environment",
+    "group": "delivery",
+    "file": "assets/delivery/environment.svg",
+    "building": "svc"
+  },
+  {
+    "id": "sandbox",
+    "name": "Sandbox",
+    "group": "delivery",
+    "file": "assets/delivery/sandbox.svg",
+    "building": "work"
+  },
+  {
+    "id": "dev-environment",
+    "name": "Development environment",
+    "group": "delivery",
+    "file": "assets/delivery/dev-environment.svg",
+    "building": "work"
+  },
+  {
+    "id": "change-request",
+    "name": "Change request",
+    "group": "delivery",
+    "file": "assets/delivery/change-request.svg",
+    "building": "svc"
+  },
+  {
+    "id": "runbook",
+    "name": "Runbook",
+    "group": "delivery",
+    "file": "assets/delivery/runbook.svg",
+    "building": "svc"
+  },
+  {
+    "id": "service",
+    "name": "Service",
+    "group": "applications",
+    "file": "assets/applications/service.svg",
+    "building": "svc"
+  },
+  {
+    "id": "microservice",
+    "name": "Microservice",
+    "group": "applications",
+    "file": "assets/applications/microservice.svg",
+    "building": "svc"
+  },
+  {
+    "id": "monolith",
+    "name": "Monolith",
+    "group": "applications",
+    "file": "assets/applications/monolith.svg",
+    "building": "svc"
+  },
+  {
+    "id": "backend-service",
+    "name": "Backend service",
+    "group": "applications",
+    "file": "assets/applications/backend-service.svg",
+    "building": "svc"
+  },
+  {
+    "id": "api",
+    "name": "API",
+    "group": "applications",
+    "file": "assets/applications/api.svg",
+    "building": "svc"
+  },
+  {
+    "id": "graph-api",
+    "name": "Graph API",
+    "group": "applications",
+    "file": "assets/applications/graph-api.svg",
+    "building": "svc"
+  },
+  {
+    "id": "rpc-service",
+    "name": "RPC service",
+    "group": "applications",
+    "file": "assets/applications/rpc-service.svg",
+    "building": "svc"
+  },
+  {
+    "id": "websocket-service",
+    "name": "WebSocket service",
+    "group": "applications",
+    "file": "assets/applications/websocket-service.svg",
+    "building": "svc"
+  },
+  {
+    "id": "web-application",
+    "name": "Web application",
+    "group": "applications",
+    "file": "assets/applications/web-application.svg",
+    "building": "svc"
+  },
+  {
+    "id": "mobile-application",
+    "name": "Mobile application",
+    "group": "applications",
+    "file": "assets/applications/mobile-application.svg",
+    "building": "svc"
+  },
+  {
+    "id": "desktop-application",
+    "name": "Desktop application",
+    "group": "applications",
+    "file": "assets/applications/desktop-application.svg",
+    "building": "svc"
+  },
+  {
+    "id": "static-site",
+    "name": "Static site",
+    "group": "applications",
+    "file": "assets/applications/static-site.svg",
+    "building": "svc"
+  },
+  {
+    "id": "admin-panel",
+    "name": "Admin panel",
+    "group": "applications",
+    "file": "assets/applications/admin-panel.svg",
+    "building": "svc"
+  },
+  {
+    "id": "login-service",
+    "name": "Login service",
+    "group": "applications",
+    "file": "assets/applications/login-service.svg",
+    "building": "gate"
+  },
+  {
+    "id": "background-worker",
+    "name": "Background worker",
+    "group": "applications",
+    "file": "assets/applications/background-worker.svg",
+    "building": "work"
+  },
+  {
+    "id": "search-service",
+    "name": "Search service",
+    "group": "applications",
+    "file": "assets/applications/search-service.svg",
+    "building": "svc"
+  },
+  {
+    "id": "content-management",
+    "name": "Content management",
+    "group": "applications",
+    "file": "assets/applications/content-management.svg",
+    "building": "svc"
+  },
+  {
+    "id": "customer-management",
+    "name": "Customer management (CRM)",
+    "group": "applications",
+    "file": "assets/applications/customer-management.svg",
+    "building": "svc"
+  },
+  {
+    "id": "enterprise-resource-planning",
+    "name": "Enterprise planning (ERP)",
+    "group": "applications",
+    "file": "assets/applications/enterprise-resource-planning.svg",
+    "building": "svc"
+  },
+  {
+    "id": "payment-gateway",
+    "name": "Payment gateway",
+    "group": "applications",
+    "file": "assets/applications/payment-gateway.svg",
+    "building": "svc"
+  },
+  {
+    "id": "payment-processor",
+    "name": "Payment processor",
+    "group": "applications",
+    "file": "assets/applications/payment-processor.svg",
+    "building": "svc"
+  },
+  {
+    "id": "card-issuing",
+    "name": "Card issuing",
+    "group": "applications",
+    "file": "assets/applications/card-issuing.svg",
+    "building": "svc"
+  },
+  {
+    "id": "fraud-detection",
+    "name": "Fraud detection",
+    "group": "applications",
+    "file": "assets/applications/fraud-detection.svg",
+    "building": "svc"
+  },
+  {
+    "id": "ledger",
+    "name": "Ledger",
+    "group": "applications",
+    "file": "assets/applications/ledger.svg",
+    "building": "db"
+  },
+  {
+    "id": "wallet",
+    "name": "Wallet",
+    "group": "applications",
+    "file": "assets/applications/wallet.svg",
+    "building": "svc"
+  },
+  {
+    "id": "invoice-service",
+    "name": "Invoice service",
+    "group": "applications",
+    "file": "assets/applications/invoice-service.svg",
+    "building": "svc"
+  },
+  {
+    "id": "order-service",
+    "name": "Order service",
+    "group": "applications",
+    "file": "assets/applications/order-service.svg",
+    "building": "svc"
+  },
+  {
+    "id": "inventory-service",
+    "name": "Inventory service",
+    "group": "applications",
+    "file": "assets/applications/inventory-service.svg",
+    "building": "svc"
+  },
+  {
+    "id": "shipping-service",
+    "name": "Shipping service",
+    "group": "applications",
+    "file": "assets/applications/shipping-service.svg",
+    "building": "svc"
+  },
+  {
+    "id": "loyalty-service",
+    "name": "Loyalty service",
+    "group": "applications",
+    "file": "assets/applications/loyalty-service.svg",
+    "building": "svc"
+  },
+  {
+    "id": "customer-support",
+    "name": "Customer support",
+    "group": "applications",
+    "file": "assets/applications/customer-support.svg",
+    "building": "svc"
+  },
+  {
+    "id": "chatbot",
+    "name": "Chatbot",
+    "group": "applications",
+    "file": "assets/applications/chatbot.svg",
+    "building": "svc"
+  },
+  {
+    "id": "recommendation-service",
+    "name": "Recommendation service",
+    "group": "applications",
+    "file": "assets/applications/recommendation-service.svg",
+    "building": "svc"
+  },
+  {
+    "id": "map-service",
+    "name": "Map service",
+    "group": "applications",
+    "file": "assets/applications/map-service.svg",
+    "building": "svc"
+  },
+  {
+    "id": "video-service",
+    "name": "Video service",
+    "group": "applications",
+    "file": "assets/applications/video-service.svg",
+    "building": "svc"
+  },
+  {
+    "id": "image-service",
+    "name": "Image service",
+    "group": "applications",
+    "file": "assets/applications/image-service.svg",
+    "building": "svc"
+  },
+  {
+    "id": "upload-service",
+    "name": "Upload service",
+    "group": "applications",
+    "file": "assets/applications/upload-service.svg",
+    "building": "svc"
+  },
+  {
+    "id": "import-job",
+    "name": "Import job",
+    "group": "applications",
+    "file": "assets/applications/import-job.svg",
+    "building": "work"
+  },
+  {
+    "id": "reporting-service",
+    "name": "Reporting service",
+    "group": "applications",
+    "file": "assets/applications/reporting-service.svg",
+    "building": "svc"
+  },
+  {
+    "id": "analytics-service",
+    "name": "Analytics service",
+    "group": "applications",
+    "file": "assets/applications/analytics-service.svg",
+    "building": "svc"
+  },
+  {
+    "id": "calendar-service",
+    "name": "Calendar service",
+    "group": "applications",
+    "file": "assets/applications/calendar-service.svg",
+    "building": "svc"
+  },
+  {
+    "id": "external-api",
+    "name": "External API",
+    "group": "applications",
+    "file": "assets/applications/external-api.svg",
+    "building": "svc"
+  },
+  {
+    "id": "saas-application",
+    "name": "SaaS application",
+    "group": "applications",
+    "file": "assets/applications/saas-application.svg",
+    "building": "svc"
+  },
+  {
+    "id": "legacy-application",
+    "name": "Legacy application",
+    "group": "applications",
+    "file": "assets/applications/legacy-application.svg",
+    "building": "svc"
+  },
+  {
+    "id": "ml-model",
+    "name": "ML model",
+    "group": "machine-learning",
+    "file": "assets/machine-learning/ml-model.svg",
+    "building": "work"
+  },
+  {
+    "id": "language-model",
+    "name": "Language model",
+    "group": "machine-learning",
+    "file": "assets/machine-learning/language-model.svg",
+    "building": "work"
+  },
+  {
+    "id": "inference-endpoint",
+    "name": "Inference endpoint",
+    "group": "machine-learning",
+    "file": "assets/machine-learning/inference-endpoint.svg",
+    "building": "svc"
+  },
+  {
+    "id": "training-job",
+    "name": "Training job",
+    "group": "machine-learning",
+    "file": "assets/machine-learning/training-job.svg",
+    "building": "work"
+  },
+  {
+    "id": "gpu-cluster",
+    "name": "GPU cluster",
+    "group": "machine-learning",
+    "file": "assets/machine-learning/gpu-cluster.svg",
+    "building": "vm"
+  },
+  {
+    "id": "embedding-index",
+    "name": "Embedding index",
+    "group": "machine-learning",
+    "file": "assets/machine-learning/embedding-index.svg",
+    "building": "db"
+  },
+  {
+    "id": "feature-store",
+    "name": "Feature store",
+    "group": "machine-learning",
+    "file": "assets/machine-learning/feature-store.svg",
+    "building": "db"
+  },
+  {
+    "id": "model-registry",
+    "name": "Model registry",
+    "group": "machine-learning",
+    "file": "assets/machine-learning/model-registry.svg",
+    "building": "db"
+  },
+  {
+    "id": "prompt-template",
+    "name": "Prompt template",
+    "group": "machine-learning",
+    "file": "assets/machine-learning/prompt-template.svg",
+    "building": "svc"
+  },
+  {
+    "id": "ai-agent",
+    "name": "AI agent",
+    "group": "machine-learning",
+    "file": "assets/machine-learning/ai-agent.svg",
+    "building": "work"
+  },
+  {
+    "id": "computer-vision",
+    "name": "Computer vision",
+    "group": "machine-learning",
+    "file": "assets/machine-learning/computer-vision.svg",
+    "building": "work"
+  },
+  {
+    "id": "speech-service",
+    "name": "Speech service",
+    "group": "machine-learning",
+    "file": "assets/machine-learning/speech-service.svg",
+    "building": "svc"
+  },
+  {
+    "id": "mobile-device",
+    "name": "Managed mobile device",
+    "group": "devices",
+    "file": "assets/devices/mobile-device.svg",
+    "building": "vm"
+  },
+  {
+    "id": "tablet",
+    "name": "Tablet",
+    "group": "devices",
+    "file": "assets/devices/tablet.svg",
+    "building": "vm"
+  },
+  {
+    "id": "printer",
+    "name": "Printer",
+    "group": "devices",
+    "file": "assets/devices/printer.svg",
+    "building": "vm"
+  },
+  {
+    "id": "security-camera",
+    "name": "Security camera",
+    "group": "devices",
+    "file": "assets/devices/security-camera.svg",
+    "building": "vm"
+  },
+  {
+    "id": "iot-sensor",
+    "name": "IoT sensor",
+    "group": "devices",
+    "file": "assets/devices/iot-sensor.svg",
+    "building": "vm"
+  },
+  {
+    "id": "temperature-sensor",
+    "name": "Temperature sensor",
+    "group": "devices",
+    "file": "assets/devices/temperature-sensor.svg",
+    "building": "vm"
+  },
+  {
+    "id": "atm",
+    "name": "ATM",
+    "group": "devices",
+    "file": "assets/devices/atm.svg",
+    "building": "vm"
+  },
+  {
+    "id": "point-of-sale",
+    "name": "Point-of-sale terminal",
+    "group": "devices",
+    "file": "assets/devices/point-of-sale.svg",
+    "building": "vm"
+  },
+  {
+    "id": "kiosk",
+    "name": "Kiosk",
+    "group": "devices",
+    "file": "assets/devices/kiosk.svg",
+    "building": "vm"
+  },
+  {
+    "id": "desk-phone",
+    "name": "Desk phone",
+    "group": "devices",
+    "file": "assets/devices/desk-phone.svg",
+    "building": "vm"
+  },
+  {
+    "id": "barcode-scanner",
+    "name": "Barcode scanner",
+    "group": "devices",
+    "file": "assets/devices/barcode-scanner.svg",
+    "building": "vm"
+  },
+  {
+    "id": "badge-reader",
+    "name": "Badge reader",
+    "group": "devices",
+    "file": "assets/devices/badge-reader.svg",
+    "building": "gate"
+  },
+  {
+    "id": "smart-meter",
+    "name": "Smart meter",
+    "group": "devices",
+    "file": "assets/devices/smart-meter.svg",
+    "building": "vm"
+  },
+  {
+    "id": "industrial-controller",
+    "name": "Industrial controller (PLC)",
+    "group": "devices",
+    "file": "assets/devices/industrial-controller.svg",
+    "building": "vm"
+  },
+  {
+    "id": "robot-arm",
+    "name": "Robot arm",
+    "group": "devices",
+    "file": "assets/devices/robot-arm.svg",
+    "building": "vm"
+  },
+  {
+    "id": "digital-signage",
+    "name": "Digital signage",
+    "group": "devices",
+    "file": "assets/devices/digital-signage.svg",
+    "building": "vm"
+  },
+  {
+    "id": "battery-backup",
+    "name": "Battery backup (UPS)",
+    "group": "devices",
+    "file": "assets/devices/battery-backup.svg",
+    "building": "vm"
+  },
+  {
+    "id": "power-supply",
+    "name": "Power supply",
+    "group": "devices",
+    "file": "assets/devices/power-supply.svg",
+    "building": "vm"
+  },
+  {
+    "id": "cooling-unit",
+    "name": "Cooling unit",
+    "group": "devices",
+    "file": "assets/devices/cooling-unit.svg",
+    "building": "vm"
+  },
+  {
+    "id": "team",
+    "name": "Team",
+    "group": "organization",
+    "file": "assets/organization/team.svg",
+    "building": "svc"
+  },
+  {
+    "id": "asset-owner",
+    "name": "Asset owner",
+    "group": "organization",
+    "file": "assets/organization/asset-owner.svg",
+    "building": "svc"
+  },
+  {
+    "id": "organization",
+    "name": "Organization",
+    "group": "organization",
+    "file": "assets/organization/organization.svg",
+    "building": "svc"
+  },
+  {
+    "id": "project",
+    "name": "Project",
+    "group": "organization",
+    "file": "assets/organization/project.svg",
+    "building": "svc"
+  },
+  {
+    "id": "cloud-provider",
+    "name": "Cloud provider",
+    "group": "organization",
+    "file": "assets/organization/cloud-provider.svg",
+    "building": "svc"
+  },
+  {
+    "id": "cloud-account",
+    "name": "Cloud account",
+    "group": "organization",
+    "file": "assets/organization/cloud-account.svg",
+    "building": "svc"
+  },
+  {
+    "id": "region",
+    "name": "Region",
+    "group": "organization",
+    "file": "assets/organization/region.svg",
+    "building": "svc"
+  },
+  {
+    "id": "availability-zone",
+    "name": "Availability zone",
+    "group": "organization",
+    "file": "assets/organization/availability-zone.svg",
+    "building": "svc"
+  },
+  {
+    "id": "office-site",
+    "name": "Office site",
+    "group": "organization",
+    "file": "assets/organization/office-site.svg",
+    "building": "svc"
+  },
+  {
+    "id": "cost-center",
+    "name": "Cost center",
+    "group": "organization",
+    "file": "assets/organization/cost-center.svg",
+    "building": "svc"
+  },
+  {
+    "id": "license",
+    "name": "License",
+    "group": "organization",
+    "file": "assets/organization/license.svg",
+    "building": "svc"
+  },
+  {
+    "id": "contract",
+    "name": "Contract",
+    "group": "organization",
+    "file": "assets/organization/contract.svg",
+    "building": "svc"
+  },
+  {
+    "id": "vendor",
+    "name": "Vendor",
+    "group": "organization",
+    "file": "assets/organization/vendor.svg",
+    "building": "svc"
+  },
+  {
+    "id": "business-service",
+    "name": "Business service",
+    "group": "organization",
+    "file": "assets/organization/business-service.svg",
+    "building": "svc"
+  },
+  {
+    "id": "asset-group",
+    "name": "Asset group",
+    "group": "organization",
+    "file": "assets/organization/asset-group.svg",
+    "building": "svc"
+  },
+  {
+    "id": "unknown",
+    "name": "Unknown asset",
+    "group": "organization",
+    "file": "assets/organization/unknown.svg",
+    "building": "svc"
+  }
+]

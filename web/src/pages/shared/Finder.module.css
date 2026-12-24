@@ -1,0 +1,32 @@
+.panel {
+  display: flex;
+  flex: 0 0 336px;
+  flex-direction: column;
+  gap: 24px;
+  padding: 24px 0 28px 28px;
+}
+
+.panel[data-wide="true"] {
+  flex-basis: 357px;
+}
+
+.heading {
+  margin: 0 0 8px;
+  font-size: 20px;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
+.clear {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  margin-right: -6px;
+  border-radius: 8px;
+}
+
+.clear:hover {
+  background: var(--row-hover);
+}

@@ -1,0 +1,20 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE team_rules SET position = $2, enabled = $3, field = $4, label_key = $5, patterns = $6, team_id = $7\n                         WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int4",
+        "Bool",
+        "Text",
+        "Text",
+        "TextArray",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "722ee57d6f2b38fc193cdaf9ff756608e3c7305dddc31c7a5e3da3b542093c1c"
+}

@@ -1,0 +1,69 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT e.id AS \"id!\", e.from_id AS \"from_id!\", e.to_id AS \"to_id!\", e.kind AS \"kind!\",\n                      coalesce(f.flows, '{}') AS \"flows!\"\n               FROM edges e\n               JOIN assets a ON a.id = e.from_id AND a.parent_id IS NULL\n               LEFT JOIN (SELECT edge_id, array_agg(flow_id) AS flows FROM flow_edges GROUP BY edge_id) f\n                   ON f.edge_id = e.id\n               WHERE e.missing_since IS NULL",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "edges",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "from_id!",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "edges",
+            "name": "from_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "to_id!",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "edges",
+            "name": "to_id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "kind!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "edges",
+            "name": "kind"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "flows!",
+        "type_info": "UuidArray",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "833f5bc117c3686f4c61d177d4b1d55af9903c81b74075e5d1dd37adb02599fd"
+}
