@@ -1,23 +1,30 @@
 //! Saves a snapshot. Either all of it is saved, or nothing is.
 
-use std::collections::HashMap;
+use std::{collections::HashMap, time::Instant};
 
 use petak_core::{
     ids::{AssetId, SourceId, TeamId},
     snapshot::{Snapshot, SnapshotAsset},
     sync::{self, AssetChange, EdgeChange, EdgePlan, Known, KnownAsset, KnownEdge},
-    types::{AssetType, EdgeKind, Technology},
+    types::{AssetType, EdgeKind, KnownType, Technology},
 };
 use serde_json::{Value, json};
 use sqlx::PgConnection;
 use time::{Duration, OffsetDateTime};
 
-use crate::{BATCH, Result, Store, StoreError, owners, raise_version, sources::SyncStatus};
+use crate::{
+    BATCH, Result, Store, StoreError, calls,
+    owners::{self, Scope},
+    raise_version,
+    sources::SyncStatus,
+};
 
 /// Pods come and go all day. Missing ones are kept this long.
 const KEEP_MEMBERS: Duration = Duration::days(7);
 const KEEP_EDGES: Duration = Duration::days(30);
 const KEEP_CHANGES: Duration = Duration::days(90);
+/// A collector can send one every minute.
+const KEEP_RUNS: Duration = Duration::days(90);
 /// So many new assets change how PostgreSQL should look for them.
 const MANY: u32 = 2_000;
 
@@ -65,7 +72,8 @@ impl Store {
     /// Saves a snapshot and closes its run, whatever happens.
     pub async fn sync(&self, source: SourceId, snapshot: Snapshot, now: OffsetDateTime) -> Result<Outcome> {
         let run = self.start_sync(source, now).await?;
-        let done = self.save_snapshot(source, run, snapshot, now).await;
+        let clock = Instant::now();
+        let done = self.save_snapshot(source, run, snapshot, now, clock).await;
         if let Err(error) = &done {
             let problem = match error {
                 StoreError::Busy => "Another sync of this source was still running",
@@ -75,7 +83,7 @@ impl Store {
                 | StoreError::NotFound
                 | StoreError::Taken => "petak could not save this snapshot",
             };
-            self.fail_sync(run, problem, now).await?;
+            self.fail_sync(run, problem, now + clock.elapsed()).await?;
         }
         done
     }
@@ -86,6 +94,7 @@ impl Store {
         run: i64,
         snapshot: Snapshot,
         now: OffsetDateTime,
+        clock: Instant,
     ) -> Result<Outcome> {
         let mut tx = self.begin().await?;
         let locked = sqlx::query_scalar!(r#"SELECT pg_try_advisory_xact_lock($1) AS "locked!""#, lock_key(source))
@@ -96,18 +105,17 @@ impl Store {
         }
         let known = known(&mut tx, source).await?;
         let plan = sync::plan(snapshot, &known);
-        let seen = plan.groups.len() + plan.members.len();
 
         let teams = team_ids(&mut tx, plan.groups.iter().chain(&plan.members)).await?;
-        let mut ids: HashMap<String, AssetId> = HashMap::with_capacity(seen);
+        let mut ids: HashMap<String, AssetId> = HashMap::with_capacity(plan.groups.len() + plan.members.len());
         for part in plan.groups.chunks(BATCH) {
-            save_assets(&mut tx, source, part, &HashMap::new(), &teams, &mut ids, now).await?;
+            save_assets(&mut tx, source, part, plan.complete, &HashMap::new(), &teams, &mut ids, now).await?;
         }
         // Members take the team of their group, so the groups are decided first.
-        owners::work_out(&mut tx, Some(source), !known.first, now).await?;
+        owners::work_out(&mut tx, Scope::Source(source), !known.first, now).await?;
         let homes = homes(&mut tx, source).await?;
         for part in plan.members.chunks(BATCH) {
-            save_assets(&mut tx, source, part, &homes, &teams, &mut ids, now).await?;
+            save_assets(&mut tx, source, part, plan.complete, &homes, &teams, &mut ids, now).await?;
         }
         if plan.added > MANY {
             // PostgreSQL knows nothing about new rows yet, and would search through all of them again and again.
@@ -121,27 +129,27 @@ impl Store {
         let known_edges = known_edges(&mut tx, source).await?;
         let edges = sync::plan_edges(plan.edges, &ids, &known, &known_edges, plan.complete);
         save_edges(&mut tx, source, &edges, now).await?;
+        calls::save_clues(&mut tx, source, plan.clues, &ids, plan.complete).await?;
 
         write_asset_changes(&mut tx, &plan.changes, &ids, now).await?;
         write_edge_changes(&mut tx, &edges.changes, now).await?;
-        tidy(&mut tx, now).await?;
 
         let status = if plan.complete { SyncStatus::Complete } else { SyncStatus::Partial };
-        let (seen, added, gone) = (seen as i32, plan.added as i32, missing.len() as i32);
         sqlx::query!(
             "UPDATE sync_runs SET status = $2, finished_at = greatest($3, started_at), seen = $4, added = $5, missing = $6,
                                   problems = $7
              WHERE id = $1",
             run,
             status.id(),
-            now,
-            seen,
-            added,
-            gone,
+            now + clock.elapsed(),
+            plan.seen as i32,
+            plan.added as i32,
+            plan.gone as i32,
             json!(plan.problems)
         )
         .execute(&mut *tx)
         .await?;
+        tidy(&mut tx, source, now).await?;
         if known.accept_small {
             sqlx::query!("UPDATE sources SET accept_small = false WHERE id = $1", source.0).execute(&mut *tx).await?;
         }
@@ -151,11 +159,17 @@ impl Store {
             run,
             complete: plan.complete,
             problems: plan.problems,
-            seen: seen.unsigned_abs(),
+            seen: plan.seen,
             added: plan.added,
-            missing: gone.unsigned_abs(),
+            missing: plan.gone,
         })
     }
+}
+
+/// The types for which [`AssetType::is_task`] is true.
+fn task_types() -> Vec<String> {
+    let tasks = KnownType::ALL.iter().filter(|kind| AssetType::Known(**kind).is_task());
+    tasks.map(|kind| kind.id().to_owned()).collect()
 }
 
 async fn known(tx: &mut PgConnection, source: SourceId) -> Result<Known> {
@@ -169,8 +183,10 @@ async fn known(tx: &mut PgConnection, source: SourceId) -> Result<Known> {
     .await?
     .ok_or(StoreError::NotFound)?;
     let assets = sqlx::query!(
-        r#"SELECT id, external_id, parent_id, missing_since IS NOT NULL AS "missing!" FROM assets WHERE source_id = $1"#,
-        source.0
+        r#"SELECT id, external_id, parent_id, missing_since IS NOT NULL AS "missing!", type = ANY($2) AS "task!"
+           FROM assets WHERE source_id = $1"#,
+        source.0,
+        &task_types()
     )
     .fetch_all(tx)
     .await?
@@ -180,6 +196,7 @@ async fn known(tx: &mut PgConnection, source: SourceId) -> Result<Known> {
         external_id: row.external_id,
         parent: row.parent_id.map(Into::into),
         missing: row.missing,
+        task: row.task,
     })
     .collect();
     Ok(Known { first: row.first, accept_small: row.accept_small, assets })
@@ -239,10 +256,15 @@ async fn homes(tx: &mut PgConnection, source: SourceId) -> Result<HashMap<String
 }
 
 /// Members are saved after `owners::work_out`, because they take the team that their group has by then.
+///
+/// A sync that is not `complete` can know an asset only from hearsay, such as a Deployment from its pods. It adds to
+/// what is stored, and takes nothing away. Otherwise one missing permission would also cost the owners.
+#[expect(clippy::too_many_arguments, reason = "every one of them is a different part of the same sync")]
 async fn save_assets(
     tx: &mut PgConnection,
     source: SourceId,
     assets: &[SnapshotAsset],
+    complete: bool,
     homes: &HashMap<String, Home>,
     teams: &HashMap<String, TeamId>,
     ids: &mut HashMap<String, AssetId>,
@@ -276,8 +298,10 @@ async fn save_assets(
               AS u(external_id, parent_id, type, raw_type, technology, name, namespace, labels, details, team_id, owner_id)
          ON CONFLICT (source_id, external_id) DO UPDATE SET
              parent_id = EXCLUDED.parent_id, type = EXCLUDED.type, raw_type = EXCLUDED.raw_type,
-             technology = EXCLUDED.technology, name = EXCLUDED.name, namespace = EXCLUDED.namespace,
-             labels = EXCLUDED.labels, details = EXCLUDED.details, source_team_id = EXCLUDED.source_team_id,
+             technology = CASE WHEN $14 THEN EXCLUDED.technology ELSE coalesce(EXCLUDED.technology, assets.technology) END,
+             name = EXCLUDED.name, namespace = EXCLUDED.namespace,
+             labels = CASE WHEN $14 THEN EXCLUDED.labels ELSE assets.labels || EXCLUDED.labels END,
+             details = EXCLUDED.details, source_team_id = EXCLUDED.source_team_id,
              -- The owner of a group was already decided. Only a member is told here.
              team_id = CASE WHEN EXCLUDED.parent_id IS NULL THEN assets.team_id ELSE EXCLUDED.team_id END,
              team_reason = CASE WHEN EXCLUDED.parent_id IS NULL THEN assets.team_reason ELSE EXCLUDED.team_reason END,
@@ -296,7 +320,8 @@ async fn save_assets(
         &details,
         &team_ids as &[Option<uuid::Uuid>],
         &owners as &[Option<uuid::Uuid>],
-        now
+        now,
+        complete
     )
     .fetch_all(tx)
     .await?;
@@ -399,7 +424,25 @@ pub(crate) async fn write_edge_changes(
 }
 
 /// Removes what has been gone for long enough.
-async fn tidy(tx: &mut PgConnection, now: OffsetDateTime) -> Result<()> {
+async fn tidy(tx: &mut PgConnection, source: SourceId, now: OffsetDateTime) -> Result<()> {
+    // Clusters start tasks all day long, and nobody wants to clean up after each of them. A kind that petak does not know,
+    // such as a run of a pipeline, is given some time. What others rely on stays, and so does whatever somebody has said
+    // something about: then it was not just a task.
+    sqlx::query!(
+        "DELETE FROM assets a USING sources s
+         WHERE a.source_id = $1 AND s.id = $1 AND s.kind = 'kubernetes' AND a.parent_id IS NULL
+           AND (a.missing_since IS NOT NULL AND a.type = ANY($2) OR a.missing_since < $3 AND a.type = $4)
+           AND NOT EXISTS (SELECT 1 FROM edges e WHERE e.to_id = a.id)
+           AND NOT EXISTS (SELECT 1 FROM edges e WHERE e.from_id = a.id AND e.source_id IS NULL)
+           AND NOT EXISTS (SELECT 1 FROM manual_owners m WHERE m.asset_id = a.id)
+           AND NOT EXISTS (SELECT 1 FROM notes n WHERE n.asset_id = a.id)",
+        source.0,
+        &task_types(),
+        now - KEEP_MEMBERS,
+        AssetType::UNKNOWN_ID
+    )
+    .execute(&mut *tx)
+    .await?;
     sqlx::query!("DELETE FROM assets WHERE parent_id IS NOT NULL AND missing_since < $1", now - KEEP_MEMBERS)
         .execute(&mut *tx)
         .await?;
@@ -407,6 +450,16 @@ async fn tidy(tx: &mut PgConnection, now: OffsetDateTime) -> Result<()> {
         .execute(&mut *tx)
         .await?;
     sqlx::query!("DELETE FROM changes WHERE at < $1", now - KEEP_CHANGES).execute(&mut *tx).await?;
+    // The last good one stays, however old it is. Without it, the next one would look like the first.
+    sqlx::query!(
+        "DELETE FROM sync_runs old WHERE old.source_id = $1 AND old.started_at < $2
+           AND EXISTS (SELECT 1 FROM sync_runs newer WHERE newer.source_id = $1 AND newer.started_at > old.started_at
+                       AND newer.status IN ('complete', 'partial'))",
+        source.0,
+        now - KEEP_RUNS
+    )
+    .execute(&mut *tx)
+    .await?;
     sqlx::query!("DELETE FROM sessions WHERE expires_at < $1", now).execute(tx).await?;
     Ok(())
 }

@@ -1,7 +1,8 @@
 //! Loads everything the graph copy in memory needs.
 
 use petak_core::{
-    graph::{EdgeInput, FlowInput, GraphInput, GroupInput, HostingInput, TeamInput},
+    graph::{EdgeInput, FlowInput, GraphInput, GroupInput, HostingInput, SourceInput, TeamInput},
+    snapshot::Wanted,
     types::{AssetType, EdgeKind, Technology},
 };
 use time::OffsetDateTime;
@@ -45,7 +46,13 @@ impl Store {
         .fetch_one(&mut *tx)
         .await?;
 
-        let teams = sqlx::query!("SELECT id, name, channel, city_slot FROM teams")
+        let sources = sqlx::query!(r#"SELECT id, name, kind = 'kubernetes' AS "is_cluster!" FROM sources"#)
+            .fetch_all(&mut *tx)
+            .await?
+            .into_iter()
+            .map(|row| SourceInput { id: row.id.into(), name: row.name, is_cluster: row.is_cluster })
+            .collect();
+        let teams = sqlx::query!("SELECT id, name, channel, link, city_slot FROM teams")
             .fetch_all(&mut *tx)
             .await?
             .into_iter()
@@ -53,6 +60,7 @@ impl Store {
                 id: row.id.into(),
                 name: row.name,
                 channel: row.channel,
+                link: row.link,
                 city_slot: row.city_slot.and_then(|slot| slot.try_into().ok()),
             })
             .collect();
@@ -64,13 +72,16 @@ impl Store {
             .collect();
 
         let groups = sqlx::query!(
-            r#"SELECT g.id AS "id!", g.name AS "name!", g.type AS "type_id!", g.raw_type AS "raw_type!",
+            r#"SELECT g.id AS "id!", g.source_id AS "source_id!", g.name AS "name!", g.type AS "type_id!", g.raw_type AS "raw_type!",
                       g.technology AS "technology?", g.namespace AS "namespace?", g.team_id AS "team_id?",
                       g.missing_since AS "missing_since?",
                       array_remove(ARRAY[g.labels->>'app', g.labels->>'app.kubernetes.io/name'], NULL) AS "apps!",
                       g.labels->>'app.kubernetes.io/part-of' AS part_of,
-                      coalesce(m.live, 0) AS "members!", coalesce(m.gone, 0) AS "missing_members!"
+                      coalesce(m.live, 0) AS "members!", coalesce(m.gone, 0) AS "missing_members!",
+                      k.asset_id IS NOT NULL AS "calls_known!", g.details->>'addresses' AS addresses,
+                      g.details->>'wanted' AS wanted
                FROM assets g
+               LEFT JOIN known_calls k ON k.asset_id = g.id
                LEFT JOIN (
                    SELECT parent_id,
                           count(*) FILTER (WHERE missing_since IS NULL) AS live,
@@ -84,6 +95,7 @@ impl Store {
         .into_iter()
         .map(|row| GroupInput {
             id: row.id.into(),
+            source: row.source_id.into(),
             asset_type: AssetType::from_columns(&row.type_id, &row.raw_type),
             technology: row.technology.as_deref().and_then(Technology::from_id),
             name: row.name,
@@ -94,6 +106,9 @@ impl Store {
             missing_since: row.missing_since,
             apps: row.apps,
             part_of: row.part_of,
+            calls_known: row.calls_known,
+            addresses: row.addresses.iter().flat_map(|all| all.split(", ")).map(str::to_owned).collect(),
+            wanted: Wanted::read(row.wanted.as_deref()),
         })
         .collect();
 
@@ -143,6 +158,6 @@ impl Store {
         })
         .collect();
         tx.commit().await?;
-        Ok(Loaded { pulse, input: GraphInput { teams, flows, groups, edges, hostings } })
+        Ok(Loaded { pulse, input: GraphInput { sources, teams, flows, groups, edges, hostings } })
     }
 }

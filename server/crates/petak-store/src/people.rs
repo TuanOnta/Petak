@@ -150,18 +150,11 @@ impl Store {
         Ok(row.map(|row| (row.id.into(), row.password_hash)))
     }
 
-    pub async fn password_hash(&self, id: UserId) -> Result<Option<String>> {
-        Ok(sqlx::query_scalar!("SELECT password_hash FROM users WHERE id = $1", id.0)
-            .fetch_optional(&self.pool)
-            .await?
-            .flatten())
-    }
-
-    /// How often signing in failed since it last worked, and when the last try was.
-    pub async fn failed_sign_ins(&self, email: &str, since: OffsetDateTime) -> Result<(i64, Option<OffsetDateTime>)> {
+    /// How many wrong passwords there were since the last right one, and when the last one was.
+    pub async fn wrong_passwords(&self, email: &str, since: OffsetDateTime) -> Result<(i64, Option<OffsetDateTime>)> {
         let row = sqlx::query!(
             r#"SELECT count(*) AS "failed!", max(at) AS last FROM audit_log
-               WHERE target = $1 AND action = 'sign_in_failed' AND at > $2
+               WHERE target = $1 AND action IN ('sign_in_failed', 'password_refused') AND at > $2
                  AND at > coalesce((SELECT max(at) FROM audit_log WHERE target = $1 AND action = 'signed_in'), '-infinity')"#,
             email,
             since
@@ -171,9 +164,17 @@ impl Store {
         Ok((row.failed, row.last))
     }
 
-    pub async fn record_failed_sign_in(&self, email: &str, now: OffsetDateTime) -> Result<()> {
+    /// `actor` is the person who is signed in and gave it. Nobody is known when it was given to sign in.
+    pub async fn record_wrong_password(&self, email: &str, actor: Actor, now: OffsetDateTime) -> Result<()> {
+        let action = if actor.0.is_some() { "password_refused" } else { "sign_in_failed" };
         let mut db = self.pool.acquire().await?;
-        audit(&mut db, Actor(None), "sign_in_failed", email, None, None, now).await
+        audit(&mut db, actor, action, email, None, None, now).await
+    }
+
+    /// Someone took a list out of petak.
+    pub async fn record_export(&self, list: &str, rows: usize, actor: Actor, now: OffsetDateTime) -> Result<()> {
+        let mut db = self.pool.acquire().await?;
+        audit(&mut db, actor, "exported", list, None, Some(json!({ "rows": rows })), now).await
     }
 
     pub async fn start_session(

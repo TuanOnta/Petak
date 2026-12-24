@@ -1,0 +1,118 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT c.id AS \"id!\", c.at AS \"at!\", c.kind AS \"kind!\", c.asset_id AS \"asset_id!\", a.name AS \"name!\",\n                      c.other_id AS \"other_id?\", o.name AS \"other_name?\", c.details AS \"details!\"\n               FROM changes c\n               JOIN assets a ON a.id = c.asset_id\n               LEFT JOIN assets o ON o.id = c.other_id\n               WHERE ($2::bigint IS NULL OR c.id < $2) AND ($3::timestamptz IS NULL OR c.at >= $3)\n                 AND ($7::timestamptz IS NULL OR c.at < $7)\n                 AND ($4::uuid[] IS NULL OR c.asset_id = ANY($4) OR c.other_id = $6)\n                 AND (a.search_name LIKE ALL($5) OR o.search_name LIKE ALL($5))\n               ORDER BY c.id DESC LIMIT $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "changes",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "at!",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "changes",
+            "name": "at"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "kind!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "changes",
+            "name": "kind"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "asset_id!",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "changes",
+            "name": "asset_id"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "name!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "assets",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "other_id?",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "changes",
+            "name": "other_id"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "other_name?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "assets",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "details!",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "changes",
+            "name": "details"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8",
+        "Timestamptz",
+        "UuidArray",
+        "TextArray",
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false
+    ]
+  },
+  "hash": "0e68286ffd6f91b957b52d3409234d6f4b2403d8ef9a3ee6ac5f89ce20964d7e"
+}

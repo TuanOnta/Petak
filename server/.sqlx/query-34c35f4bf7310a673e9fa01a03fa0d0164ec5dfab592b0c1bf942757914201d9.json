@@ -1,0 +1,184 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT s.id AS \"id!\", s.kind AS \"kind!\", s.name AS \"name!\", s.token_hash IS NOT NULL AS \"has_token!\",\n                      s.accept_small AS \"accept_small!\", s.created_at AS \"created_at!\",\n                      r.id AS \"run_id?\", r.status AS \"status?\", r.started_at AS \"started_at?\", r.finished_at AS \"finished_at?\",\n                      r.seen AS \"seen?\", r.added AS \"added?\", r.missing AS \"missing?\", r.problems AS \"problems?\",\n                      ARRAY(SELECT finished_at FROM sync_runs WHERE source_id = s.id AND status IN ('complete', 'partial')\n                            ORDER BY started_at DESC, id DESC LIMIT 2) AS \"heard!\"\n               FROM sources s\n               LEFT JOIN LATERAL (\n                   SELECT * FROM sync_runs WHERE source_id = s.id ORDER BY started_at DESC, id DESC LIMIT 1\n               ) r ON true\n               ORDER BY lower(s.name) LIMIT 500",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "sources",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "kind!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "sources",
+            "name": "kind"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "name!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "sources",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "has_token!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "accept_small!",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "sources",
+            "name": "accept_small"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "created_at!",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "sources",
+            "name": "created_at"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "run_id?",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "sync_runs",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "status?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "sync_runs",
+            "name": "status"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "started_at?",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "sync_runs",
+            "name": "started_at"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "finished_at?",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "sync_runs",
+            "name": "finished_at"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "seen?",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "sync_runs",
+            "name": "seen"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "added?",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "sync_runs",
+            "name": "added"
+          }
+        }
+      },
+      {
+        "ordinal": 12,
+        "name": "missing?",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "sync_runs",
+            "name": "missing"
+          }
+        }
+      },
+      {
+        "ordinal": 13,
+        "name": "problems?",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "sync_runs",
+            "name": "problems"
+          }
+        }
+      },
+      {
+        "ordinal": 14,
+        "name": "heard!",
+        "type_info": "TimestamptzArray",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      null,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "34c35f4bf7310a673e9fa01a03fa0d0164ec5dfab592b0c1bf942757914201d9"
+}
