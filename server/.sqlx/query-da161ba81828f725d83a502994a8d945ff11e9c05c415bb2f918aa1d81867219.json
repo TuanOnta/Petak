@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT parent_id AS \"group_id!\", hosts AS \"hosts!\", count(*) AS \"members!\"\n               FROM (\n                   SELECT a.parent_id, a.id, array_agg(DISTINCT e.to_id) AS hosts\n                   FROM edges e\n                   JOIN assets a ON a.id = e.from_id\n                   WHERE e.kind = 'runs_on' AND e.missing_since IS NULL\n                     AND a.parent_id IS NOT NULL AND a.missing_since IS NULL\n                   GROUP BY a.parent_id, a.id\n               ) placed\n               GROUP BY parent_id, hosts",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "group_id!",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "assets",
+            "name": "parent_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "hosts!",
+        "type_info": "UuidArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "members!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      true,
+      null,
+      null
+    ]
+  },
+  "hash": "da161ba81828f725d83a502994a8d945ff11e9c05c415bb2f918aa1d81867219"
+}

@@ -1,0 +1,837 @@
+{
+ "apiVersion": "v1",
+ "kind": "List",
+ "items": [
+  {
+   "apiVersion": "v1",
+   "kind": "Node",
+   "metadata": {
+    "name": "node-01"
+   }
+  },
+  {
+   "apiVersion": "v1",
+   "kind": "Node",
+   "metadata": {
+    "name": "node-02"
+   }
+  },
+  {
+   "apiVersion": "apps/v1",
+   "kind": "Deployment",
+   "metadata": {
+    "name": "payment",
+    "namespace": "payments",
+    "labels": {
+     "app.kubernetes.io/part-of": "checkout",
+     "team": "payment"
+    },
+    "annotations": {
+     "note": "do-not-store-me"
+    }
+   },
+   "spec": {
+    "replicas": 2,
+    "selector": {
+     "matchLabels": {
+      "a": "b"
+     }
+    },
+    "template": {
+     "metadata": {
+      "labels": {
+       "a": "b"
+      }
+     },
+     "spec": {
+      "containers": [
+       {
+        "name": "main",
+        "image": "registry.example/payment:1.2",
+        "env": [
+         {
+          "name": "DATABASE_PASSWORD",
+          "value": "do-not-store-me"
+         }
+        ],
+        "args": [
+         "--token=do-not-store-me"
+        ],
+        "command": [
+         "do-not-store-me"
+        ]
+       }
+      ],
+      "volumes": []
+     }
+    }
+   }
+  },
+  {
+   "apiVersion": "apps/v1",
+   "kind": "ReplicaSet",
+   "metadata": {
+    "name": "payment-7d9f",
+    "namespace": "payments",
+    "ownerReferences": [
+     {
+      "apiVersion": "apps/v1",
+      "kind": "Deployment",
+      "name": "payment",
+      "uid": "0",
+      "controller": true
+     }
+    ]
+   }
+  },
+  {
+   "apiVersion": "v1",
+   "kind": "Pod",
+   "metadata": {
+    "name": "payment-7d9f-3gv71",
+    "namespace": "payments",
+    "ownerReferences": [
+     {
+      "apiVersion": "apps/v1",
+      "kind": "ReplicaSet",
+      "name": "payment-7d9f",
+      "uid": "0",
+      "controller": true
+     }
+    ]
+   },
+   "spec": {
+    "nodeName": "node-01",
+    "containers": [
+     {
+      "name": "main",
+      "image": "registry.example/payment:1.2"
+     }
+    ],
+    "volumes": []
+   },
+   "status": {
+    "phase": "Running"
+   }
+  },
+  {
+   "apiVersion": "v1",
+   "kind": "Pod",
+   "metadata": {
+    "name": "payment-7d9f-152w3",
+    "namespace": "payments",
+    "ownerReferences": [
+     {
+      "apiVersion": "apps/v1",
+      "kind": "ReplicaSet",
+      "name": "payment-7d9f",
+      "uid": "0",
+      "controller": true
+     }
+    ]
+   },
+   "spec": {
+    "nodeName": "node-02",
+    "containers": [
+     {
+      "name": "main",
+      "image": "registry.example/payment:1.2"
+     }
+    ],
+    "volumes": []
+   },
+   "status": {
+    "phase": "Running"
+   }
+  },
+  {
+   "apiVersion": "v1",
+   "kind": "Pod",
+   "metadata": {
+    "name": "payment-old-aaaaa",
+    "namespace": "payments",
+    "ownerReferences": [
+     {
+      "apiVersion": "apps/v1",
+      "kind": "ReplicaSet",
+      "name": "payment-7d9f",
+      "uid": "0",
+      "controller": true
+     }
+    ]
+   },
+   "spec": {
+    "nodeName": "node-02",
+    "containers": [
+     {
+      "name": "main",
+      "image": "registry.example/payment:1.1"
+     }
+    ],
+    "volumes": []
+   },
+   "status": {
+    "phase": "Failed"
+   }
+  },
+  {
+   "apiVersion": "apps/v1",
+   "kind": "StatefulSet",
+   "metadata": {
+    "name": "pg-transactions",
+    "namespace": "payments"
+   },
+   "spec": {
+    "serviceName": "pg-transactions",
+    "selector": {
+     "matchLabels": {
+      "a": "b"
+     }
+    },
+    "template": {
+     "metadata": {
+      "labels": {
+       "a": "b"
+      }
+     },
+     "spec": {
+      "containers": [
+       {
+        "name": "main",
+        "image": "postgres:18"
+       }
+      ],
+      "volumes": []
+     }
+    }
+   }
+  },
+  {
+   "apiVersion": "v1",
+   "kind": "Pod",
+   "metadata": {
+    "name": "pg-transactions-0",
+    "namespace": "payments",
+    "ownerReferences": [
+     {
+      "apiVersion": "apps/v1",
+      "kind": "StatefulSet",
+      "name": "pg-transactions",
+      "uid": "0",
+      "controller": true
+     }
+    ]
+   },
+   "spec": {
+    "nodeName": "node-01",
+    "containers": [
+     {
+      "name": "main",
+      "image": "postgres:18"
+     }
+    ],
+    "volumes": [
+     {
+      "name": "data-pg-transactions-0",
+      "persistentVolumeClaim": {
+       "claimName": "data-pg-transactions-0"
+      }
+     }
+    ]
+   },
+   "status": {
+    "phase": "Running"
+   }
+  },
+  {
+   "apiVersion": "v1",
+   "kind": "PersistentVolumeClaim",
+   "metadata": {
+    "name": "data-pg-transactions-0",
+    "namespace": "payments"
+   }
+  },
+  {
+   "apiVersion": "v1",
+   "kind": "PersistentVolumeClaim",
+   "metadata": {
+    "name": "not-mounted",
+    "namespace": "payments"
+   }
+  },
+  {
+   "apiVersion": "batch/v1",
+   "kind": "CronJob",
+   "metadata": {
+    "name": "nightly-report",
+    "namespace": "payments"
+   },
+   "spec": {
+    "schedule": "0 1 * * *",
+    "jobTemplate": {
+     "spec": {
+      "template": {
+       "metadata": {
+        "labels": {
+         "a": "b"
+        }
+       },
+       "spec": {
+        "containers": [
+         {
+          "name": "main",
+          "image": "registry.example/report:1"
+         }
+        ],
+        "volumes": [
+         {
+          "name": "not-mounted",
+          "persistentVolumeClaim": {
+           "claimName": "not-mounted"
+          }
+         }
+        ]
+       }
+      }
+     }
+    }
+   }
+  },
+  {
+   "apiVersion": "batch/v1",
+   "kind": "Job",
+   "metadata": {
+    "name": "nightly-report-2911",
+    "namespace": "payments",
+    "ownerReferences": [
+     {
+      "apiVersion": "batch/v1",
+      "kind": "CronJob",
+      "name": "nightly-report",
+      "uid": "0",
+      "controller": true
+     }
+    ]
+   },
+   "spec": {
+    "template": {
+     "metadata": {
+      "labels": {
+       "a": "b"
+      }
+     },
+     "spec": {
+      "containers": [
+       {
+        "name": "main",
+        "image": "registry.example/report:1"
+       }
+      ],
+      "volumes": []
+     }
+    }
+   }
+  },
+  {
+   "apiVersion": "v1",
+   "kind": "Pod",
+   "metadata": {
+    "name": "nightly-report-2911-x7k2p",
+    "namespace": "payments",
+    "ownerReferences": [
+     {
+      "apiVersion": "batch/v1",
+      "kind": "Job",
+      "name": "nightly-report-2911",
+      "uid": "0",
+      "controller": true
+     }
+    ]
+   },
+   "spec": {
+    "nodeName": "node-02",
+    "containers": [
+     {
+      "name": "main",
+      "image": "registry.example/report:1"
+     }
+    ],
+    "volumes": []
+   },
+   "status": {
+    "phase": "Running"
+   }
+  },
+  {
+   "apiVersion": "batch/v1",
+   "kind": "Job",
+   "metadata": {
+    "name": "migrate-ledger",
+    "namespace": "payments"
+   },
+   "spec": {
+    "template": {
+     "metadata": {
+      "labels": {
+       "a": "b"
+      }
+     },
+     "spec": {
+      "containers": [
+       {
+        "name": "main",
+        "image": "registry.example/migrate:1"
+       }
+      ],
+      "volumes": []
+     }
+    }
+   }
+  },
+  {
+   "apiVersion": "apps/v1",
+   "kind": "DaemonSet",
+   "metadata": {
+    "name": "node-logs",
+    "namespace": "logging"
+   },
+   "spec": {
+    "selector": {
+     "matchLabels": {
+      "a": "b"
+     }
+    },
+    "template": {
+     "metadata": {
+      "labels": {
+       "a": "b"
+      }
+     },
+     "spec": {
+      "containers": [
+       {
+        "name": "main",
+        "image": "grafana/loki:3"
+       }
+      ],
+      "volumes": []
+     }
+    }
+   }
+  },
+  {
+   "apiVersion": "v1",
+   "kind": "Pod",
+   "metadata": {
+    "name": "node-logs-11111",
+    "namespace": "logging",
+    "ownerReferences": [
+     {
+      "apiVersion": "apps/v1",
+      "kind": "DaemonSet",
+      "name": "node-logs",
+      "uid": "0",
+      "controller": true
+     }
+    ]
+   },
+   "spec": {
+    "nodeName": "node-01",
+    "containers": [
+     {
+      "name": "main",
+      "image": "grafana/loki:3"
+     }
+    ],
+    "volumes": []
+   },
+   "status": {
+    "phase": "Running"
+   }
+  },
+  {
+   "apiVersion": "apps/v1",
+   "kind": "ReplicaSet",
+   "metadata": {
+    "name": "canary-55c",
+    "namespace": "payments",
+    "ownerReferences": [
+     {
+      "apiVersion": "argoproj.io/v1alpha1",
+      "kind": "Rollout",
+      "name": "canary",
+      "uid": "0",
+      "controller": true
+     }
+    ]
+   }
+  },
+  {
+   "apiVersion": "v1",
+   "kind": "Pod",
+   "metadata": {
+    "name": "canary-55c-qq1",
+    "namespace": "payments",
+    "ownerReferences": [
+     {
+      "apiVersion": "apps/v1",
+      "kind": "ReplicaSet",
+      "name": "canary-55c",
+      "uid": "0",
+      "controller": true
+     }
+    ]
+   },
+   "spec": {
+    "nodeName": "node-01",
+    "containers": [
+     {
+      "name": "main",
+      "image": "nginx:1.29"
+     }
+    ],
+    "volumes": []
+   },
+   "status": {
+    "phase": "Running"
+   }
+  },
+  {
+   "apiVersion": "v1",
+   "kind": "Pod",
+   "metadata": {
+    "name": "kube-apiserver-node-01",
+    "namespace": "kube-system",
+    "ownerReferences": [
+     {
+      "apiVersion": "v1",
+      "kind": "Node",
+      "name": "node-01",
+      "uid": "0",
+      "controller": true
+     }
+    ]
+   },
+   "spec": {
+    "nodeName": "node-01",
+    "containers": [
+     {
+      "name": "main",
+      "image": "registry.example/kube-apiserver:1"
+     }
+    ],
+    "volumes": []
+   },
+   "status": {
+    "phase": "Running"
+   }
+  },
+  {
+   "apiVersion": "v1",
+   "kind": "Pod",
+   "metadata": {
+    "name": "debug-shell",
+    "namespace": "payments",
+    "labels": {
+     "owner": "ana"
+    }
+   },
+   "spec": {
+    "nodeName": "node-02",
+    "containers": [
+     {
+      "name": "main",
+      "image": "busybox:1"
+     }
+    ],
+    "volumes": []
+   },
+   "status": {
+    "phase": "Running"
+   }
+  },
+  {
+   "apiVersion": "v1",
+   "kind": "Service",
+   "metadata": {
+    "name": "payment-api",
+    "namespace": "payments",
+    "labels": {
+     "app": "payment-api"
+    }
+   },
+   "spec": {
+    "type": "ClusterIP",
+    "ports": [
+     {
+      "port": 80,
+      "protocol": "TCP"
+     }
+    ]
+   }
+  },
+  {
+   "apiVersion": "discovery.k8s.io/v1",
+   "kind": "EndpointSlice",
+   "addressType": "IPv4",
+   "metadata": {
+    "name": "payment-api-x1",
+    "namespace": "payments",
+    "labels": {
+     "kubernetes.io/service-name": "payment-api"
+    }
+   },
+   "ports": [
+    {
+     "port": 8080,
+     "protocol": "TCP"
+    }
+   ],
+   "endpoints": [
+    {
+     "addresses": [
+      "10.0.0.1"
+     ],
+     "targetRef": {
+      "kind": "Pod",
+      "name": "payment-7d9f-3gv71",
+      "namespace": "payments"
+     }
+    },
+    {
+     "addresses": [
+      "10.0.0.1"
+     ],
+     "targetRef": {
+      "kind": "Pod",
+      "name": "payment-7d9f-152w3",
+      "namespace": "payments"
+     }
+    },
+    {
+     "addresses": [
+      "10.0.0.1"
+     ],
+     "targetRef": {
+      "kind": "Pod",
+      "name": "gone-pod",
+      "namespace": "payments"
+     }
+    }
+   ]
+  },
+  {
+   "apiVersion": "v1",
+   "kind": "Service",
+   "metadata": {
+    "name": "everything",
+    "namespace": "payments",
+    "labels": {
+     "app": "everything"
+    }
+   },
+   "spec": {
+    "type": "ClusterIP",
+    "ports": [
+     {
+      "port": 80,
+      "protocol": "TCP"
+     }
+    ]
+   }
+  },
+  {
+   "apiVersion": "discovery.k8s.io/v1",
+   "kind": "EndpointSlice",
+   "addressType": "IPv4",
+   "metadata": {
+    "name": "everything-x1",
+    "namespace": "payments",
+    "labels": {
+     "kubernetes.io/service-name": "everything"
+    }
+   },
+   "ports": [
+    {
+     "port": 9090,
+     "protocol": "TCP"
+    }
+   ],
+   "endpoints": [
+    {
+     "addresses": [
+      "10.0.0.1"
+     ],
+     "targetRef": {
+      "kind": "Pod",
+      "name": "payment-7d9f-3gv71",
+      "namespace": "payments"
+     }
+    },
+    {
+     "addresses": [
+      "10.0.0.1"
+     ],
+     "targetRef": {
+      "kind": "Pod",
+      "name": "canary-55c-qq1",
+      "namespace": "payments"
+     }
+    }
+   ]
+  },
+  {
+   "apiVersion": "v1",
+   "kind": "Service",
+   "metadata": {
+    "name": "selects-nothing",
+    "namespace": "payments",
+    "labels": {
+     "app": "selects-nothing"
+    }
+   },
+   "spec": {
+    "type": "ClusterIP",
+    "ports": [
+     {
+      "port": 80,
+      "protocol": "TCP"
+     }
+    ]
+   }
+  },
+  {
+   "apiVersion": "v1",
+   "kind": "Service",
+   "metadata": {
+    "name": "web-public",
+    "namespace": "payments",
+    "labels": {
+     "app": "web-public"
+    }
+   },
+   "spec": {
+    "type": "LoadBalancer",
+    "ports": [
+     {
+      "port": 443,
+      "protocol": "TCP"
+     },
+     {
+      "port": 80,
+      "protocol": "TCP"
+     }
+    ]
+   }
+  },
+  {
+   "apiVersion": "v1",
+   "kind": "Service",
+   "metadata": {
+    "name": "card-network",
+    "namespace": "payments",
+    "labels": {
+     "app": "card-network"
+    }
+   },
+   "spec": {
+    "type": "ExternalName",
+    "ports": [],
+    "externalName": "api.cards.example"
+   }
+  },
+  {
+   "apiVersion": "networking.k8s.io/v1",
+   "kind": "Ingress",
+   "metadata": {
+    "name": "ing-checkout",
+    "namespace": "payments"
+   },
+   "spec": {
+    "defaultBackend": {
+     "service": {
+      "name": "selects-nothing",
+      "port": {
+       "name": "http"
+      }
+     }
+    },
+    "rules": [
+     {
+      "host": "pay.example",
+      "http": {
+       "paths": [
+        {
+         "path": "/",
+         "pathType": "Prefix",
+         "backend": {
+          "service": {
+           "name": "payment-api",
+           "port": {
+            "number": 80
+           }
+          }
+         }
+        },
+        {
+         "path": "/x",
+         "pathType": "Prefix",
+         "backend": {
+          "service": {
+           "name": "does-not-exist",
+           "port": {
+            "number": 80
+           }
+          }
+         }
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "apiVersion": "gateway.networking.k8s.io/v1",
+   "kind": "Gateway",
+   "metadata": {
+    "name": "edge",
+    "namespace": "gateways"
+   },
+   "spec": {
+    "gatewayClassName": "x",
+    "listeners": []
+   }
+  },
+  {
+   "apiVersion": "gateway.networking.k8s.io/v1",
+   "kind": "HTTPRoute",
+   "metadata": {
+    "name": "pay-route",
+    "namespace": "payments"
+   },
+   "spec": {
+    "parentRefs": [
+     {
+      "name": "edge",
+      "namespace": "gateways"
+     }
+    ],
+    "rules": [
+     {
+      "backendRefs": [
+       {
+        "name": "payment-api",
+        "port": 80
+       },
+       {
+        "kind": "Bucket",
+        "name": "x"
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

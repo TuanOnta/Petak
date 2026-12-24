@@ -1,0 +1,42 @@
+{
+  "name": "petak-web",
+  "version": "0.1.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "packageManager": "pnpm@11.22.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "types": "tsc --noEmit",
+    "lint": "biome ci .",
+    "fix": "biome check --write .",
+    "test": "vitest run",
+    "e2e": "playwright test",
+    "api": "openapi-typescript ../openapi.json --output src/api/schema.d.ts"
+  },
+  "dependencies": {
+    "@fontsource-variable/red-hat-display": "^5.3.1",
+    "@tanstack/react-query": "^5.108.9",
+    "@tanstack/react-router": "^1.170.0",
+    "openapi-fetch": "^0.17.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@biomejs/biome": "^2.6.12",
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "openapi-typescript": "^7.13.0",
+    "typescript": "5.9.3",
+    "vite": "^8.0.0",
+    "vitest": "^5.1.2"
+  }
+}

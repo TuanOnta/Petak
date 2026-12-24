@@ -1,0 +1,993 @@
+[
+  {
+    "id": "postgresql",
+    "name": "PostgreSQL",
+    "group": "data",
+    "file": "technologies/data/postgresql.svg",
+    "simpleIcon": "postgresql"
+  },
+  {
+    "id": "mysql",
+    "name": "MySQL",
+    "group": "data",
+    "file": "technologies/data/mysql.svg",
+    "simpleIcon": "mysql"
+  },
+  {
+    "id": "mariadb",
+    "name": "MariaDB",
+    "group": "data",
+    "file": "technologies/data/mariadb.svg",
+    "simpleIcon": "mariadb"
+  },
+  {
+    "id": "oracle-database",
+    "name": "Oracle Database",
+    "group": "data",
+    "file": "technologies/data/oracle-database.svg"
+  },
+  {
+    "id": "sql-server",
+    "name": "SQL Server",
+    "group": "data",
+    "file": "technologies/data/sql-server.svg"
+  },
+  {
+    "id": "sqlite",
+    "name": "SQLite",
+    "group": "data",
+    "file": "technologies/data/sqlite.svg",
+    "simpleIcon": "sqlite"
+  },
+  {
+    "id": "db2",
+    "name": "Db2",
+    "group": "data",
+    "file": "technologies/data/db2.svg"
+  },
+  {
+    "id": "mongodb",
+    "name": "MongoDB",
+    "group": "data",
+    "file": "technologies/data/mongodb.svg",
+    "simpleIcon": "mongodb"
+  },
+  {
+    "id": "cassandra",
+    "name": "Apache Cassandra",
+    "group": "data",
+    "file": "technologies/data/cassandra.svg",
+    "simpleIcon": "apachecassandra"
+  },
+  {
+    "id": "scylladb",
+    "name": "ScyllaDB",
+    "group": "data",
+    "file": "technologies/data/scylladb.svg",
+    "simpleIcon": "scylladb"
+  },
+  {
+    "id": "couchdb",
+    "name": "Apache CouchDB",
+    "group": "data",
+    "file": "technologies/data/couchdb.svg",
+    "simpleIcon": "apachecouchdb"
+  },
+  {
+    "id": "couchbase",
+    "name": "Couchbase",
+    "group": "data",
+    "file": "technologies/data/couchbase.svg",
+    "simpleIcon": "couchbase"
+  },
+  {
+    "id": "cockroachdb",
+    "name": "CockroachDB",
+    "group": "data",
+    "file": "technologies/data/cockroachdb.svg",
+    "simpleIcon": "cockroachlabs"
+  },
+  {
+    "id": "tidb",
+    "name": "TiDB",
+    "group": "data",
+    "file": "technologies/data/tidb.svg",
+    "simpleIcon": "tidb"
+  },
+  {
+    "id": "redis",
+    "name": "Redis",
+    "group": "data",
+    "file": "technologies/data/redis.svg",
+    "simpleIcon": "redis"
+  },
+  {
+    "id": "valkey",
+    "name": "Valkey",
+    "group": "data",
+    "file": "technologies/data/valkey.svg"
+  },
+  {
+    "id": "memcached",
+    "name": "Memcached",
+    "group": "data",
+    "file": "technologies/data/memcached.svg"
+  },
+  {
+    "id": "neo4j",
+    "name": "Neo4j",
+    "group": "data",
+    "file": "technologies/data/neo4j.svg",
+    "simpleIcon": "neo4j"
+  },
+  {
+    "id": "elasticsearch",
+    "name": "Elasticsearch",
+    "group": "data",
+    "file": "technologies/data/elasticsearch.svg",
+    "simpleIcon": "elasticsearch"
+  },
+  {
+    "id": "opensearch",
+    "name": "OpenSearch",
+    "group": "data",
+    "file": "technologies/data/opensearch.svg",
+    "simpleIcon": "opensearch"
+  },
+  {
+    "id": "solr",
+    "name": "Apache Solr",
+    "group": "data",
+    "file": "technologies/data/solr.svg",
+    "simpleIcon": "apachesolr"
+  },
+  {
+    "id": "meilisearch",
+    "name": "Meilisearch",
+    "group": "data",
+    "file": "technologies/data/meilisearch.svg",
+    "simpleIcon": "meilisearch"
+  },
+  {
+    "id": "clickhouse",
+    "name": "ClickHouse",
+    "group": "data",
+    "file": "technologies/data/clickhouse.svg",
+    "simpleIcon": "clickhouse"
+  },
+  {
+    "id": "influxdb",
+    "name": "InfluxDB",
+    "group": "data",
+    "file": "technologies/data/influxdb.svg",
+    "simpleIcon": "influxdb"
+  },
+  {
+    "id": "timescaledb",
+    "name": "TimescaleDB",
+    "group": "data",
+    "file": "technologies/data/timescaledb.svg",
+    "simpleIcon": "timescale"
+  },
+  {
+    "id": "duckdb",
+    "name": "DuckDB",
+    "group": "data",
+    "file": "technologies/data/duckdb.svg",
+    "simpleIcon": "duckdb"
+  },
+  {
+    "id": "snowflake",
+    "name": "Snowflake",
+    "group": "data",
+    "file": "technologies/data/snowflake.svg",
+    "simpleIcon": "snowflake"
+  },
+  {
+    "id": "bigquery",
+    "name": "BigQuery",
+    "group": "data",
+    "file": "technologies/data/bigquery.svg",
+    "simpleIcon": "googlebigquery"
+  },
+  {
+    "id": "databricks",
+    "name": "Databricks",
+    "group": "data",
+    "file": "technologies/data/databricks.svg",
+    "simpleIcon": "databricks"
+  },
+  {
+    "id": "hbase",
+    "name": "Apache HBase",
+    "group": "data",
+    "file": "technologies/data/hbase.svg",
+    "simpleIcon": "apachehbase"
+  },
+  {
+    "id": "dynamodb",
+    "name": "DynamoDB",
+    "group": "data",
+    "file": "technologies/data/dynamodb.svg"
+  },
+  {
+    "id": "firestore",
+    "name": "Firestore",
+    "group": "data",
+    "file": "technologies/data/firestore.svg",
+    "simpleIcon": "firebase"
+  },
+  {
+    "id": "qdrant",
+    "name": "Qdrant",
+    "group": "data",
+    "file": "technologies/data/qdrant.svg",
+    "simpleIcon": "qdrant"
+  },
+  {
+    "id": "milvus",
+    "name": "Milvus",
+    "group": "data",
+    "file": "technologies/data/milvus.svg",
+    "simpleIcon": "milvus"
+  },
+  {
+    "id": "minio",
+    "name": "MinIO",
+    "group": "data",
+    "file": "technologies/data/minio.svg",
+    "simpleIcon": "minio"
+  },
+  {
+    "id": "ceph",
+    "name": "Ceph",
+    "group": "data",
+    "file": "technologies/data/ceph.svg",
+    "simpleIcon": "ceph"
+  },
+  {
+    "id": "kafka",
+    "name": "Apache Kafka",
+    "group": "messaging",
+    "file": "technologies/messaging/kafka.svg",
+    "simpleIcon": "apachekafka"
+  },
+  {
+    "id": "rabbitmq",
+    "name": "RabbitMQ",
+    "group": "messaging",
+    "file": "technologies/messaging/rabbitmq.svg",
+    "simpleIcon": "rabbitmq"
+  },
+  {
+    "id": "nats",
+    "name": "NATS",
+    "group": "messaging",
+    "file": "technologies/messaging/nats.svg",
+    "simpleIcon": "natsdotio"
+  },
+  {
+    "id": "pulsar",
+    "name": "Apache Pulsar",
+    "group": "messaging",
+    "file": "technologies/messaging/pulsar.svg",
+    "simpleIcon": "apachepulsar"
+  },
+  {
+    "id": "activemq",
+    "name": "Apache ActiveMQ",
+    "group": "messaging",
+    "file": "technologies/messaging/activemq.svg"
+  },
+  {
+    "id": "ibm-mq",
+    "name": "IBM MQ",
+    "group": "messaging",
+    "file": "technologies/messaging/ibm-mq.svg"
+  },
+  {
+    "id": "mosquitto",
+    "name": "Eclipse Mosquitto",
+    "group": "messaging",
+    "file": "technologies/messaging/mosquitto.svg",
+    "simpleIcon": "eclipsemosquitto"
+  },
+  {
+    "id": "celery",
+    "name": "Celery",
+    "group": "messaging",
+    "file": "technologies/messaging/celery.svg",
+    "simpleIcon": "celery"
+  },
+  {
+    "id": "temporal",
+    "name": "Temporal",
+    "group": "messaging",
+    "file": "technologies/messaging/temporal.svg",
+    "simpleIcon": "temporal"
+  },
+  {
+    "id": "airflow",
+    "name": "Apache Airflow",
+    "group": "messaging",
+    "file": "technologies/messaging/airflow.svg",
+    "simpleIcon": "apacheairflow"
+  },
+  {
+    "id": "spark",
+    "name": "Apache Spark",
+    "group": "messaging",
+    "file": "technologies/messaging/spark.svg",
+    "simpleIcon": "apachespark"
+  },
+  {
+    "id": "flink",
+    "name": "Apache Flink",
+    "group": "messaging",
+    "file": "technologies/messaging/flink.svg",
+    "simpleIcon": "apacheflink"
+  },
+  {
+    "id": "nifi",
+    "name": "Apache NiFi",
+    "group": "messaging",
+    "file": "technologies/messaging/nifi.svg",
+    "simpleIcon": "apachenifi"
+  },
+  {
+    "id": "kubernetes",
+    "name": "Kubernetes",
+    "group": "platform",
+    "file": "technologies/platform/kubernetes.svg",
+    "simpleIcon": "kubernetes"
+  },
+  {
+    "id": "gke",
+    "name": "Google Kubernetes Engine",
+    "group": "platform",
+    "file": "technologies/platform/gke.svg",
+    "simpleIcon": "googlecloud"
+  },
+  {
+    "id": "eks",
+    "name": "Amazon EKS",
+    "group": "platform",
+    "file": "technologies/platform/eks.svg"
+  },
+  {
+    "id": "aks",
+    "name": "Azure Kubernetes Service",
+    "group": "platform",
+    "file": "technologies/platform/aks.svg"
+  },
+  {
+    "id": "openshift",
+    "name": "OpenShift",
+    "group": "platform",
+    "file": "technologies/platform/openshift.svg",
+    "simpleIcon": "redhatopenshift"
+  },
+  {
+    "id": "rancher",
+    "name": "Rancher",
+    "group": "platform",
+    "file": "technologies/platform/rancher.svg",
+    "simpleIcon": "rancher"
+  },
+  {
+    "id": "k3s",
+    "name": "K3s",
+    "group": "platform",
+    "file": "technologies/platform/k3s.svg",
+    "simpleIcon": "k3s"
+  },
+  {
+    "id": "docker",
+    "name": "Docker",
+    "group": "platform",
+    "file": "technologies/platform/docker.svg",
+    "simpleIcon": "docker"
+  },
+  {
+    "id": "podman",
+    "name": "Podman",
+    "group": "platform",
+    "file": "technologies/platform/podman.svg",
+    "simpleIcon": "podman"
+  },
+  {
+    "id": "containerd",
+    "name": "containerd",
+    "group": "platform",
+    "file": "technologies/platform/containerd.svg",
+    "simpleIcon": "containerd"
+  },
+  {
+    "id": "helm",
+    "name": "Helm",
+    "group": "platform",
+    "file": "technologies/platform/helm.svg",
+    "simpleIcon": "helm"
+  },
+  {
+    "id": "istio",
+    "name": "Istio",
+    "group": "platform",
+    "file": "technologies/platform/istio.svg",
+    "simpleIcon": "istio"
+  },
+  {
+    "id": "linkerd",
+    "name": "Linkerd",
+    "group": "platform",
+    "file": "technologies/platform/linkerd.svg",
+    "simpleIcon": "linkerd"
+  },
+  {
+    "id": "cilium",
+    "name": "Cilium",
+    "group": "platform",
+    "file": "technologies/platform/cilium.svg",
+    "simpleIcon": "cilium"
+  },
+  {
+    "id": "nomad",
+    "name": "Nomad",
+    "group": "platform",
+    "file": "technologies/platform/nomad.svg",
+    "simpleIcon": "nomad"
+  },
+  {
+    "id": "knative",
+    "name": "Knative",
+    "group": "platform",
+    "file": "technologies/platform/knative.svg",
+    "simpleIcon": "knative"
+  },
+  {
+    "id": "vmware",
+    "name": "VMware",
+    "group": "platform",
+    "file": "technologies/platform/vmware.svg",
+    "simpleIcon": "vmware"
+  },
+  {
+    "id": "proxmox",
+    "name": "Proxmox",
+    "group": "platform",
+    "file": "technologies/platform/proxmox.svg",
+    "simpleIcon": "proxmox"
+  },
+  {
+    "id": "openstack",
+    "name": "OpenStack",
+    "group": "platform",
+    "file": "technologies/platform/openstack.svg",
+    "simpleIcon": "openstack"
+  },
+  {
+    "id": "google-cloud",
+    "name": "Google Cloud",
+    "group": "platform",
+    "file": "technologies/platform/google-cloud.svg",
+    "simpleIcon": "googlecloud"
+  },
+  {
+    "id": "aws",
+    "name": "Amazon Web Services",
+    "group": "platform",
+    "file": "technologies/platform/aws.svg"
+  },
+  {
+    "id": "azure",
+    "name": "Microsoft Azure",
+    "group": "platform",
+    "file": "technologies/platform/azure.svg"
+  },
+  {
+    "id": "alibaba-cloud",
+    "name": "Alibaba Cloud",
+    "group": "platform",
+    "file": "technologies/platform/alibaba-cloud.svg",
+    "simpleIcon": "alibabacloud"
+  },
+  {
+    "id": "digitalocean",
+    "name": "DigitalOcean",
+    "group": "platform",
+    "file": "technologies/platform/digitalocean.svg",
+    "simpleIcon": "digitalocean"
+  },
+  {
+    "id": "nginx",
+    "name": "NGINX",
+    "group": "web",
+    "file": "technologies/web/nginx.svg",
+    "simpleIcon": "nginx"
+  },
+  {
+    "id": "apache-httpd",
+    "name": "Apache HTTP Server",
+    "group": "web",
+    "file": "technologies/web/apache-httpd.svg",
+    "simpleIcon": "apache"
+  },
+  {
+    "id": "haproxy",
+    "name": "HAProxy",
+    "group": "web",
+    "file": "technologies/web/haproxy.svg"
+  },
+  {
+    "id": "envoy",
+    "name": "Envoy",
+    "group": "web",
+    "file": "technologies/web/envoy.svg",
+    "simpleIcon": "envoyproxy"
+  },
+  {
+    "id": "traefik",
+    "name": "Traefik",
+    "group": "web",
+    "file": "technologies/web/traefik.svg",
+    "simpleIcon": "traefikproxy"
+  },
+  {
+    "id": "caddy",
+    "name": "Caddy",
+    "group": "web",
+    "file": "technologies/web/caddy.svg",
+    "simpleIcon": "caddy"
+  },
+  {
+    "id": "kong",
+    "name": "Kong",
+    "group": "web",
+    "file": "technologies/web/kong.svg",
+    "simpleIcon": "kong"
+  },
+  {
+    "id": "f5",
+    "name": "F5",
+    "group": "web",
+    "file": "technologies/web/f5.svg",
+    "simpleIcon": "f5"
+  },
+  {
+    "id": "cloudflare",
+    "name": "Cloudflare",
+    "group": "web",
+    "file": "technologies/web/cloudflare.svg",
+    "simpleIcon": "cloudflare"
+  },
+  {
+    "id": "fastly",
+    "name": "Fastly",
+    "group": "web",
+    "file": "technologies/web/fastly.svg",
+    "simpleIcon": "fastly"
+  },
+  {
+    "id": "akamai",
+    "name": "Akamai",
+    "group": "web",
+    "file": "technologies/web/akamai.svg",
+    "simpleIcon": "akamai"
+  },
+  {
+    "id": "tomcat",
+    "name": "Apache Tomcat",
+    "group": "web",
+    "file": "technologies/web/tomcat.svg",
+    "simpleIcon": "apachetomcat"
+  },
+  {
+    "id": "iis",
+    "name": "IIS",
+    "group": "web",
+    "file": "technologies/web/iis.svg"
+  },
+  {
+    "id": "varnish",
+    "name": "Varnish",
+    "group": "web",
+    "file": "technologies/web/varnish.svg"
+  },
+  {
+    "id": "prometheus",
+    "name": "Prometheus",
+    "group": "observability",
+    "file": "technologies/observability/prometheus.svg",
+    "simpleIcon": "prometheus"
+  },
+  {
+    "id": "grafana",
+    "name": "Grafana",
+    "group": "observability",
+    "file": "technologies/observability/grafana.svg",
+    "simpleIcon": "grafana"
+  },
+  {
+    "id": "loki",
+    "name": "Grafana Loki",
+    "group": "observability",
+    "file": "technologies/observability/loki.svg"
+  },
+  {
+    "id": "opentelemetry",
+    "name": "OpenTelemetry",
+    "group": "observability",
+    "file": "technologies/observability/opentelemetry.svg",
+    "simpleIcon": "opentelemetry"
+  },
+  {
+    "id": "jaeger",
+    "name": "Jaeger",
+    "group": "observability",
+    "file": "technologies/observability/jaeger.svg",
+    "simpleIcon": "jaeger"
+  },
+  {
+    "id": "datadog",
+    "name": "Datadog",
+    "group": "observability",
+    "file": "technologies/observability/datadog.svg",
+    "simpleIcon": "datadog"
+  },
+  {
+    "id": "new-relic",
+    "name": "New Relic",
+    "group": "observability",
+    "file": "technologies/observability/new-relic.svg",
+    "simpleIcon": "newrelic"
+  },
+  {
+    "id": "splunk",
+    "name": "Splunk",
+    "group": "observability",
+    "file": "technologies/observability/splunk.svg",
+    "simpleIcon": "splunk"
+  },
+  {
+    "id": "zabbix",
+    "name": "Zabbix",
+    "group": "observability",
+    "file": "technologies/observability/zabbix.svg"
+  },
+  {
+    "id": "nagios",
+    "name": "Nagios",
+    "group": "observability",
+    "file": "technologies/observability/nagios.svg"
+  },
+  {
+    "id": "sentry",
+    "name": "Sentry",
+    "group": "observability",
+    "file": "technologies/observability/sentry.svg",
+    "simpleIcon": "sentry"
+  },
+  {
+    "id": "kibana",
+    "name": "Kibana",
+    "group": "observability",
+    "file": "technologies/observability/kibana.svg",
+    "simpleIcon": "kibana"
+  },
+  {
+    "id": "logstash",
+    "name": "Logstash",
+    "group": "observability",
+    "file": "technologies/observability/logstash.svg",
+    "simpleIcon": "logstash"
+  },
+  {
+    "id": "fluentd",
+    "name": "Fluentd",
+    "group": "observability",
+    "file": "technologies/observability/fluentd.svg",
+    "simpleIcon": "fluentd"
+  },
+  {
+    "id": "pagerduty",
+    "name": "PagerDuty",
+    "group": "observability",
+    "file": "technologies/observability/pagerduty.svg",
+    "simpleIcon": "pagerduty"
+  },
+  {
+    "id": "github",
+    "name": "GitHub",
+    "group": "delivery",
+    "file": "technologies/delivery/github.svg",
+    "simpleIcon": "github"
+  },
+  {
+    "id": "gitlab",
+    "name": "GitLab",
+    "group": "delivery",
+    "file": "technologies/delivery/gitlab.svg",
+    "simpleIcon": "gitlab"
+  },
+  {
+    "id": "bitbucket",
+    "name": "Bitbucket",
+    "group": "delivery",
+    "file": "technologies/delivery/bitbucket.svg",
+    "simpleIcon": "bitbucket"
+  },
+  {
+    "id": "jenkins",
+    "name": "Jenkins",
+    "group": "delivery",
+    "file": "technologies/delivery/jenkins.svg",
+    "simpleIcon": "jenkins"
+  },
+  {
+    "id": "argo-cd",
+    "name": "Argo CD",
+    "group": "delivery",
+    "file": "technologies/delivery/argo-cd.svg",
+    "simpleIcon": "argo"
+  },
+  {
+    "id": "flux",
+    "name": "Flux",
+    "group": "delivery",
+    "file": "technologies/delivery/flux.svg",
+    "simpleIcon": "flux"
+  },
+  {
+    "id": "terraform",
+    "name": "Terraform",
+    "group": "delivery",
+    "file": "technologies/delivery/terraform.svg",
+    "simpleIcon": "terraform"
+  },
+  {
+    "id": "opentofu",
+    "name": "OpenTofu",
+    "group": "delivery",
+    "file": "technologies/delivery/opentofu.svg",
+    "simpleIcon": "opentofu"
+  },
+  {
+    "id": "ansible",
+    "name": "Ansible",
+    "group": "delivery",
+    "file": "technologies/delivery/ansible.svg",
+    "simpleIcon": "ansible"
+  },
+  {
+    "id": "pulumi",
+    "name": "Pulumi",
+    "group": "delivery",
+    "file": "technologies/delivery/pulumi.svg",
+    "simpleIcon": "pulumi"
+  },
+  {
+    "id": "sonarqube",
+    "name": "SonarQube",
+    "group": "delivery",
+    "file": "technologies/delivery/sonarqube.svg"
+  },
+  {
+    "id": "nexus",
+    "name": "Sonatype Nexus",
+    "group": "delivery",
+    "file": "technologies/delivery/nexus.svg",
+    "simpleIcon": "sonatype"
+  },
+  {
+    "id": "artifactory",
+    "name": "JFrog Artifactory",
+    "group": "delivery",
+    "file": "technologies/delivery/artifactory.svg",
+    "simpleIcon": "jfrog"
+  },
+  {
+    "id": "harbor",
+    "name": "Harbor",
+    "group": "delivery",
+    "file": "technologies/delivery/harbor.svg",
+    "simpleIcon": "harbor"
+  },
+  {
+    "id": "jira",
+    "name": "Jira",
+    "group": "delivery",
+    "file": "technologies/delivery/jira.svg",
+    "simpleIcon": "jira"
+  },
+  {
+    "id": "vault",
+    "name": "HashiCorp Vault",
+    "group": "security",
+    "file": "technologies/security/vault.svg",
+    "simpleIcon": "vault"
+  },
+  {
+    "id": "keycloak",
+    "name": "Keycloak",
+    "group": "security",
+    "file": "technologies/security/keycloak.svg",
+    "simpleIcon": "keycloak"
+  },
+  {
+    "id": "okta",
+    "name": "Okta",
+    "group": "security",
+    "file": "technologies/security/okta.svg",
+    "simpleIcon": "okta"
+  },
+  {
+    "id": "auth0",
+    "name": "Auth0",
+    "group": "security",
+    "file": "technologies/security/auth0.svg",
+    "simpleIcon": "auth0"
+  },
+  {
+    "id": "active-directory",
+    "name": "Active Directory",
+    "group": "security",
+    "file": "technologies/security/active-directory.svg"
+  },
+  {
+    "id": "openldap",
+    "name": "OpenLDAP",
+    "group": "security",
+    "file": "technologies/security/openldap.svg"
+  },
+  {
+    "id": "wazuh",
+    "name": "Wazuh",
+    "group": "security",
+    "file": "technologies/security/wazuh.svg"
+  },
+  {
+    "id": "falco",
+    "name": "Falco",
+    "group": "security",
+    "file": "technologies/security/falco.svg",
+    "simpleIcon": "falco"
+  },
+  {
+    "id": "trivy",
+    "name": "Trivy",
+    "group": "security",
+    "file": "technologies/security/trivy.svg",
+    "simpleIcon": "trivy"
+  },
+  {
+    "id": "crowdstrike",
+    "name": "CrowdStrike",
+    "group": "security",
+    "file": "technologies/security/crowdstrike.svg"
+  },
+  {
+    "id": "palo-alto",
+    "name": "Palo Alto Networks",
+    "group": "security",
+    "file": "technologies/security/palo-alto.svg",
+    "simpleIcon": "paloaltonetworks"
+  },
+  {
+    "id": "fortinet",
+    "name": "Fortinet",
+    "group": "security",
+    "file": "technologies/security/fortinet.svg",
+    "simpleIcon": "fortinet"
+  },
+  {
+    "id": "cisco",
+    "name": "Cisco",
+    "group": "security",
+    "file": "technologies/security/cisco.svg",
+    "simpleIcon": "cisco"
+  },
+  {
+    "id": "linux",
+    "name": "Linux",
+    "group": "runtime",
+    "file": "technologies/runtime/linux.svg",
+    "simpleIcon": "linux"
+  },
+  {
+    "id": "ubuntu",
+    "name": "Ubuntu",
+    "group": "runtime",
+    "file": "technologies/runtime/ubuntu.svg",
+    "simpleIcon": "ubuntu"
+  },
+  {
+    "id": "debian",
+    "name": "Debian",
+    "group": "runtime",
+    "file": "technologies/runtime/debian.svg",
+    "simpleIcon": "debian"
+  },
+  {
+    "id": "red-hat",
+    "name": "Red Hat Enterprise Linux",
+    "group": "runtime",
+    "file": "technologies/runtime/red-hat.svg",
+    "simpleIcon": "redhat"
+  },
+  {
+    "id": "windows-server",
+    "name": "Windows Server",
+    "group": "runtime",
+    "file": "technologies/runtime/windows-server.svg"
+  },
+  {
+    "id": "java",
+    "name": "Java",
+    "group": "runtime",
+    "file": "technologies/runtime/java.svg",
+    "simpleIcon": "openjdk"
+  },
+  {
+    "id": "spring-boot",
+    "name": "Spring Boot",
+    "group": "runtime",
+    "file": "technologies/runtime/spring-boot.svg",
+    "simpleIcon": "springboot"
+  },
+  {
+    "id": "nodejs",
+    "name": "Node.js",
+    "group": "runtime",
+    "file": "technologies/runtime/nodejs.svg",
+    "simpleIcon": "nodedotjs"
+  },
+  {
+    "id": "python",
+    "name": "Python",
+    "group": "runtime",
+    "file": "technologies/runtime/python.svg",
+    "simpleIcon": "python"
+  },
+  {
+    "id": "go",
+    "name": "Go",
+    "group": "runtime",
+    "file": "technologies/runtime/go.svg",
+    "simpleIcon": "go"
+  },
+  {
+    "id": "rust",
+    "name": "Rust",
+    "group": "runtime",
+    "file": "technologies/runtime/rust.svg",
+    "simpleIcon": "rust"
+  },
+  {
+    "id": "php",
+    "name": "PHP",
+    "group": "runtime",
+    "file": "technologies/runtime/php.svg",
+    "simpleIcon": "php"
+  },
+  {
+    "id": "ruby",
+    "name": "Ruby",
+    "group": "runtime",
+    "file": "technologies/runtime/ruby.svg",
+    "simpleIcon": "ruby"
+  },
+  {
+    "id": "dotnet",
+    "name": ".NET",
+    "group": "runtime",
+    "file": "technologies/runtime/dotnet.svg",
+    "simpleIcon": "dotnet"
+  },
+  {
+    "id": "react",
+    "name": "React",
+    "group": "runtime",
+    "file": "technologies/runtime/react.svg",
+    "simpleIcon": "react"
+  }
+]

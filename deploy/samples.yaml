@@ -1,0 +1,322 @@
+# Workloads of an invented shop. The containers do nothing, so the whole cluster fits on a laptop.
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: payments
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: catalog
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: search
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: payment
+  namespace: payments
+  labels:
+    app.kubernetes.io/name: payment
+    app.kubernetes.io/part-of: checkout
+spec:
+  replicas: 3
+  selector:
+    matchLabels: {app: payment}
+  template:
+    metadata:
+      labels: {app: payment}
+    spec:
+      terminationGracePeriodSeconds: 1
+      containers:
+        - name: main
+          image: registry.k8s.io/pause:3.10
+          env:
+            - name: DATABASE_PASSWORD
+              value: do-not-store-me
+          resources:
+            requests: {cpu: 1m, memory: 8Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: payment-api
+  namespace: payments
+spec:
+  type: ClusterIP
+  selector: {app: payment}
+  ports:
+    - port: 80
+      targetPort: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: refund
+  namespace: payments
+  labels:
+    app.kubernetes.io/name: refund
+    app.kubernetes.io/part-of: checkout
+spec:
+  replicas: 2
+  selector:
+    matchLabels: {app: refund}
+  template:
+    metadata:
+      labels: {app: refund}
+    spec:
+      terminationGracePeriodSeconds: 1
+      containers:
+        - name: main
+          image: registry.k8s.io/pause:3.10
+          env:
+            - name: DATABASE_PASSWORD
+              value: do-not-store-me
+          resources:
+            requests: {cpu: 1m, memory: 8Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: refund-api
+  namespace: payments
+spec:
+  type: ClusterIP
+  selector: {app: refund}
+  ports:
+    - port: 80
+      targetPort: 8080
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: pg-transactions
+  namespace: payments
+  labels:
+    app.kubernetes.io/name: pg-transactions
+spec:
+  replicas: 1
+  serviceName: pg-transactions
+  selector:
+    matchLabels: {app: pg-transactions}
+  template:
+    metadata:
+      labels: {app: pg-transactions}
+    spec:
+      terminationGracePeriodSeconds: 1
+      containers:
+        - name: main
+          image: registry.k8s.io/pause:3.10
+          env:
+            - name: DATABASE_PASSWORD
+              value: do-not-store-me
+          resources:
+            requests: {cpu: 1m, memory: 8Mi}
+          volumeMounts:
+            - {name: data, mountPath: /data}
+  volumeClaimTemplates:
+    - metadata: {name: data}
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources: {requests: {storage: 16Mi}}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: pg-transactions
+  namespace: payments
+spec:
+  type: ClusterIP
+  selector: {app: pg-transactions}
+  ports:
+    - port: 5432
+      targetPort: 5432
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: listing
+  namespace: catalog
+  labels:
+    app.kubernetes.io/name: listing
+spec:
+  replicas: 2
+  selector:
+    matchLabels: {app: listing}
+  template:
+    metadata:
+      labels: {app: listing}
+    spec:
+      terminationGracePeriodSeconds: 1
+      containers:
+        - name: main
+          image: registry.k8s.io/pause:3.10
+          env:
+            - name: DATABASE_PASSWORD
+              value: do-not-store-me
+          resources:
+            requests: {cpu: 1m, memory: 8Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: listing-api
+  namespace: catalog
+spec:
+  type: ClusterIP
+  selector: {app: listing}
+  ports:
+    - port: 80
+      targetPort: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: images
+  namespace: catalog
+  labels:
+    app.kubernetes.io/name: images
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: images}
+  template:
+    metadata:
+      labels: {app: images}
+    spec:
+      terminationGracePeriodSeconds: 1
+      containers:
+        - name: main
+          image: registry.k8s.io/pause:3.10
+          env:
+            - name: DATABASE_PASSWORD
+              value: do-not-store-me
+          resources:
+            requests: {cpu: 1m, memory: 8Mi}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: search
+  namespace: search
+  labels:
+    app.kubernetes.io/name: search
+spec:
+  replicas: 2
+  selector:
+    matchLabels: {app: search}
+  template:
+    metadata:
+      labels: {app: search}
+    spec:
+      terminationGracePeriodSeconds: 1
+      containers:
+        - name: main
+          image: registry.k8s.io/pause:3.10
+          env:
+            - name: DATABASE_PASSWORD
+              value: do-not-store-me
+          resources:
+            requests: {cpu: 1m, memory: 8Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: search-api
+  namespace: search
+spec:
+  type: ClusterIP
+  selector: {app: search}
+  ports:
+    - port: 80
+      targetPort: 8080
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: search-public
+  namespace: search
+spec:
+  type: LoadBalancer
+  selector: {app: search}
+  ports:
+    - port: 443
+      targetPort: 8443
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: node-logs
+  namespace: search
+  labels:
+    app.kubernetes.io/name: node-logs
+spec:
+  selector:
+    matchLabels: {app: node-logs}
+  template:
+    metadata:
+      labels: {app: node-logs}
+    spec:
+      terminationGracePeriodSeconds: 1
+      containers:
+        - name: main
+          image: registry.k8s.io/pause:3.10
+          env:
+            - name: DATABASE_PASSWORD
+              value: do-not-store-me
+          resources:
+            requests: {cpu: 1m, memory: 8Mi}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: nightly-report
+  namespace: payments
+spec:
+  schedule: "0 1 * * *"
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: main
+              image: registry.k8s.io/pause:3.10
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: card-network
+  namespace: payments
+spec:
+  type: ExternalName
+  externalName: api.cards.example
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: shop
+  namespace: payments
+spec:
+  rules:
+    - host: pay.shop.example
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend: {service: {name: payment-api, port: {number: 80}}}
+          - path: /refund
+            pathType: Prefix
+            backend: {service: {name: refund-api, port: {number: 80}}}
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: card-keys
+  namespace: payments
+stringData:
+  key: do-not-store-me

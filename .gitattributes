@@ -1,0 +1,4 @@
+# Same bytes on every system. Migration checksums and test snapshots depend on it.
+* text=auto eol=lf
+*.png binary
+*.woff2 binary

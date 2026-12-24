@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE sources SET token_hash = $2 WHERE id = $1 AND kind = 'kubernetes'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "2d84c268d60ddc678994836ed4555dec20def3fbd12c5cd7fd0ac24de2f9526c"
+}

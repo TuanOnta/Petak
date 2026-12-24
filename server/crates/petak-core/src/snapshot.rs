@@ -1,0 +1,121 @@
+//! Everything a collector can see at one moment.
+
+use std::collections::BTreeMap;
+
+use serde::{Deserialize, Serialize};
+
+use crate::{ids::AssetId, types::EdgeKind};
+
+pub const NAME_LIMIT: usize = 253;
+pub const LABEL_LIMIT: usize = 64;
+/// Kubernetes allows 253 characters, a slash, and 63 more in a label key.
+pub const LABEL_KEY_LIMIT: usize = 317;
+const ID_LIMIT: usize = 1024;
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Snapshot {
+    /// False when the collector could not read something. Then nothing is marked missing.
+    pub complete: bool,
+    pub assets: Vec<SnapshotAsset>,
+    pub edges: Vec<SnapshotEdge>,
+    /// What could not be read, in plain words.
+    #[serde(default)]
+    pub problems: Vec<String>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct SnapshotAsset {
+    /// Stays the same between syncs.
+    pub external_id: String,
+    /// The `external_id` of the group this is a member of. Groups have none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub parent: Option<String>,
+    /// An ID from the icon list, or what the source calls it.
+    #[serde(rename = "type")]
+    pub asset_type: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub technology: Option<String>,
+    pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub namespace: Option<String>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub labels: BTreeMap<String, String>,
+    /// A few plain facts. Never a secret value.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub details: BTreeMap<String, String>,
+    /// The team that the source itself names.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub team: Option<String>,
+}
+
+/// One end of an edge.
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum End {
+    /// An asset in this snapshot, by its `external_id`.
+    Here(String),
+    /// An asset from another source. Only a CSV import can name one.
+    Other(AssetId),
+}
+
+/// `from` needs `to`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct SnapshotEdge {
+    pub from: End,
+    pub to: End,
+    pub kind: EdgeKind,
+    #[serde(default)]
+    pub evidence: Evidence,
+}
+
+/// How we know about an edge.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Evidence {
+    /// Such as "HTTP 80".
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub over: Option<String>,
+    /// Such as "Ingress rule".
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub found_in: Option<String>,
+    /// Such as "payments/ing-checkout".
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub object: Option<String>,
+}
+
+impl SnapshotAsset {
+    /// Why this asset cannot be stored, in plain words.
+    pub fn refusal(&self) -> Option<String> {
+        let long = |text: &str, limit: usize| text.chars().count() > limit;
+        let shown: String = self.name.chars().take(60).collect();
+        if self.name.trim().is_empty() {
+            Some("An asset has no name".to_owned())
+        } else if long(&self.name, NAME_LIMIT) {
+            Some(format!("The name \"{shown}…\" is longer than {NAME_LIMIT} characters"))
+        } else if self.external_id.is_empty() || long(&self.external_id, ID_LIMIT) {
+            Some(format!("{shown} has no usable ID"))
+        } else if self.namespace.as_deref().is_some_and(|namespace| long(namespace, NAME_LIMIT))
+            || long(&self.asset_type, NAME_LIMIT)
+        {
+            Some(format!("{shown} has a type or namespace longer than {NAME_LIMIT} characters"))
+        } else if self.labels.len() > LABEL_LIMIT {
+            Some(format!("{shown} has more than {LABEL_LIMIT} labels"))
+        } else if self.labels.iter().any(|(key, value)| long(key, LABEL_KEY_LIMIT) || long(value, NAME_LIMIT)) {
+            Some(format!("{shown} has a label that is too long"))
+        } else if self.texts().any(|text| text.contains('\0')) {
+            Some("An asset has a name or a label that cannot be stored".to_owned())
+        } else {
+            None
+        }
+    }
+
+    fn texts(&self) -> impl Iterator<Item = &String> {
+        [&self.name, &self.external_id, &self.asset_type]
+            .into_iter()
+            .chain(&self.namespace)
+            .chain(self.labels.iter().flat_map(|(key, value)| [key, value]))
+            .chain(self.details.iter().flat_map(|(key, value)| [key, value]))
+    }
+}

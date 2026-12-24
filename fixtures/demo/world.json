@@ -1,0 +1,777 @@
+{
+  "teams": [
+    {
+      "id": "mob",
+      "name": "Mobile",
+      "citySlot": 0
+    },
+    {
+      "id": "mer",
+      "name": "Merchant",
+      "citySlot": 1
+    },
+    {
+      "id": "sea",
+      "name": "Search",
+      "citySlot": 2
+    },
+    {
+      "id": "pla",
+      "name": "Platform",
+      "citySlot": 3
+    },
+    {
+      "id": "pay",
+      "name": "Payment",
+      "citySlot": 4
+    },
+    {
+      "id": "dat",
+      "name": "Data",
+      "citySlot": 5
+    },
+    {
+      "id": "par",
+      "name": "Partner",
+      "citySlot": 6
+    },
+    {
+      "id": "int",
+      "name": "Internal tools",
+      "citySlot": 7
+    }
+  ],
+  "groups": [
+    {
+      "name": "lb-public",
+      "type": "load-balancer",
+      "members": 2,
+      "team": "pla"
+    },
+    {
+      "name": "lb-internal",
+      "type": "load-balancer",
+      "members": 2,
+      "team": "pla"
+    },
+    {
+      "name": "ing-checkout",
+      "type": "ingress",
+      "members": 6,
+      "team": "pla"
+    },
+    {
+      "name": "ing-partner",
+      "type": "ingress",
+      "members": 4,
+      "team": "pla"
+    },
+    {
+      "name": "ing-internal",
+      "type": "ingress",
+      "members": 4,
+      "team": "pla"
+    },
+    {
+      "name": "checkout-api",
+      "type": "service",
+      "members": 3,
+      "team": "pay"
+    },
+    {
+      "name": "payment-api",
+      "type": "service",
+      "members": 4,
+      "team": "pay"
+    },
+    {
+      "name": "refund-api",
+      "type": "service",
+      "members": 2,
+      "team": "pay"
+    },
+    {
+      "name": "notif-api",
+      "type": "service",
+      "members": 2,
+      "team": "pay"
+    },
+    {
+      "name": "checkout",
+      "type": "workload",
+      "members": 64,
+      "team": "pay"
+    },
+    {
+      "name": "payment",
+      "type": "workload",
+      "members": 96,
+      "team": "pay"
+    },
+    {
+      "name": "refund",
+      "type": "workload",
+      "members": 32,
+      "team": "pay"
+    },
+    {
+      "name": "notif",
+      "type": "workload",
+      "members": 40,
+      "team": "pay"
+    },
+    {
+      "name": "redis-session",
+      "type": "cache",
+      "technology": "redis",
+      "members": 6,
+      "team": "dat"
+    },
+    {
+      "name": "pg-transactions",
+      "type": "database",
+      "technology": "postgresql",
+      "members": 5,
+      "team": "dat"
+    },
+    {
+      "name": "kafka-events",
+      "type": "queue",
+      "technology": "kafka",
+      "members": 9,
+      "team": "dat"
+    },
+    {
+      "name": "ledger-api",
+      "type": "service",
+      "members": 3,
+      "team": "dat"
+    },
+    {
+      "name": "ledger",
+      "type": "workload",
+      "members": 28,
+      "team": "dat"
+    },
+    {
+      "name": "pg-ledger",
+      "type": "database",
+      "technology": "postgresql",
+      "members": 4,
+      "team": "dat"
+    },
+    {
+      "name": "legacy-fraud-vm",
+      "type": "server",
+      "members": 1,
+      "team": null
+    },
+    {
+      "name": "legacy-report-vm",
+      "type": "server",
+      "members": 1,
+      "team": null
+    },
+    {
+      "name": "legacy-batch-vm",
+      "type": "server",
+      "members": 1,
+      "team": null
+    },
+    {
+      "name": "mobile-edge",
+      "type": "load-balancer",
+      "members": 4,
+      "team": "mob"
+    },
+    {
+      "name": "mobile-gw",
+      "type": "ingress",
+      "members": 8,
+      "team": "mob"
+    },
+    {
+      "name": "app-api",
+      "type": "service",
+      "members": 12,
+      "team": "mob"
+    },
+    {
+      "name": "push-api",
+      "type": "service",
+      "members": 4,
+      "team": "mob"
+    },
+    {
+      "name": "feed-api",
+      "type": "service",
+      "members": 6,
+      "team": "mob"
+    },
+    {
+      "name": "app",
+      "type": "workload",
+      "members": 210,
+      "team": "mob"
+    },
+    {
+      "name": "push",
+      "type": "workload",
+      "members": 88,
+      "team": "mob"
+    },
+    {
+      "name": "feed",
+      "type": "workload",
+      "members": 140,
+      "team": "mob"
+    },
+    {
+      "name": "merchant-gw",
+      "type": "ingress",
+      "members": 6,
+      "team": "mer"
+    },
+    {
+      "name": "merchant-api",
+      "type": "service",
+      "members": 6,
+      "team": "mer"
+    },
+    {
+      "name": "listing-api",
+      "type": "service",
+      "members": 5,
+      "team": "mer"
+    },
+    {
+      "name": "merchant",
+      "type": "workload",
+      "members": 130,
+      "team": "mer"
+    },
+    {
+      "name": "listing",
+      "type": "workload",
+      "members": 96,
+      "team": "mer"
+    },
+    {
+      "name": "search-gw",
+      "type": "ingress",
+      "members": 4,
+      "team": "sea"
+    },
+    {
+      "name": "search-api",
+      "type": "service",
+      "members": 4,
+      "team": "sea"
+    },
+    {
+      "name": "suggest-api",
+      "type": "service",
+      "members": 3,
+      "team": "sea"
+    },
+    {
+      "name": "search",
+      "type": "workload",
+      "members": 72,
+      "team": "sea"
+    },
+    {
+      "name": "suggest",
+      "type": "workload",
+      "members": 40,
+      "team": "sea"
+    },
+    {
+      "name": "search-index",
+      "type": "database",
+      "members": 12,
+      "team": "sea"
+    },
+    {
+      "name": "suggest-cache",
+      "type": "cache",
+      "members": 6,
+      "team": "sea"
+    },
+    {
+      "name": "partner-gw",
+      "type": "ingress",
+      "members": 3,
+      "team": "par"
+    },
+    {
+      "name": "partner-api",
+      "type": "service",
+      "members": 5,
+      "team": "par"
+    },
+    {
+      "name": "webhook-api",
+      "type": "service",
+      "members": 3,
+      "team": "par"
+    },
+    {
+      "name": "partner",
+      "type": "workload",
+      "members": 74,
+      "team": "par"
+    },
+    {
+      "name": "webhook",
+      "type": "workload",
+      "members": 38,
+      "team": "par"
+    },
+    {
+      "name": "refund-desk",
+      "type": "service",
+      "members": 3,
+      "team": "int"
+    },
+    {
+      "name": "ops-api",
+      "type": "service",
+      "members": 4,
+      "team": "int"
+    },
+    {
+      "name": "refund-console",
+      "type": "workload",
+      "members": 24,
+      "team": "int"
+    },
+    {
+      "name": "ops-runner",
+      "type": "server",
+      "members": 18,
+      "team": "int"
+    }
+  ],
+  "edges": [
+    {
+      "from": "lb-public",
+      "to": "ing-checkout",
+      "kind": "calls",
+      "flows": [
+        "Checkout",
+        "Payment"
+      ]
+    },
+    {
+      "from": "lb-public",
+      "to": "ing-partner",
+      "kind": "calls",
+      "flows": [
+        "Refund"
+      ]
+    },
+    {
+      "from": "lb-internal",
+      "to": "ing-internal",
+      "kind": "calls",
+      "flows": [
+        "Internal",
+        "Payment"
+      ]
+    },
+    {
+      "from": "ing-checkout",
+      "to": "checkout-api",
+      "kind": "calls",
+      "flows": [
+        "Checkout"
+      ]
+    },
+    {
+      "from": "ing-checkout",
+      "to": "payment-api",
+      "kind": "calls",
+      "flows": [
+        "Payment"
+      ]
+    },
+    {
+      "from": "ing-partner",
+      "to": "refund-api",
+      "kind": "calls",
+      "flows": [
+        "Refund"
+      ]
+    },
+    {
+      "from": "ing-internal",
+      "to": "notif-api",
+      "kind": "calls",
+      "flows": [
+        "Payment"
+      ]
+    },
+    {
+      "from": "checkout-api",
+      "to": "checkout",
+      "kind": "calls",
+      "flows": [
+        "Checkout"
+      ]
+    },
+    {
+      "from": "payment-api",
+      "to": "payment",
+      "kind": "calls",
+      "flows": [
+        "Payment"
+      ]
+    },
+    {
+      "from": "refund-api",
+      "to": "refund",
+      "kind": "calls",
+      "flows": [
+        "Refund"
+      ]
+    },
+    {
+      "from": "notif-api",
+      "to": "notif",
+      "kind": "calls",
+      "flows": [
+        "Payment"
+      ]
+    },
+    {
+      "from": "checkout",
+      "to": "redis-session",
+      "kind": "calls",
+      "flows": [
+        "Checkout"
+      ]
+    },
+    {
+      "from": "payment",
+      "to": "pg-transactions",
+      "kind": "calls",
+      "flows": [
+        "Payment"
+      ]
+    },
+    {
+      "from": "refund",
+      "to": "pg-transactions",
+      "kind": "calls",
+      "flows": [
+        "Refund"
+      ]
+    },
+    {
+      "from": "notif",
+      "to": "kafka-events",
+      "kind": "calls",
+      "flows": [
+        "Payment"
+      ]
+    },
+    {
+      "from": "payment",
+      "to": "legacy-fraud-vm",
+      "kind": "calls",
+      "flows": [
+        "Payment"
+      ]
+    },
+    {
+      "from": "payment",
+      "to": "ledger-api",
+      "kind": "calls",
+      "flows": [
+        "Payment"
+      ]
+    },
+    {
+      "from": "ledger-api",
+      "to": "ledger",
+      "kind": "calls",
+      "flows": [
+        "Payment"
+      ]
+    },
+    {
+      "from": "ledger",
+      "to": "pg-ledger",
+      "kind": "calls",
+      "flows": [
+        "Payment"
+      ]
+    },
+    {
+      "from": "ledger",
+      "to": "legacy-report-vm",
+      "kind": "calls",
+      "flows": [
+        "Payment"
+      ]
+    },
+    {
+      "from": "mobile-edge",
+      "to": "mobile-gw",
+      "kind": "calls",
+      "flows": [
+        "Checkout",
+        "Search"
+      ]
+    },
+    {
+      "from": "mobile-gw",
+      "to": "app-api",
+      "kind": "calls",
+      "flows": [
+        "Checkout"
+      ]
+    },
+    {
+      "from": "mobile-gw",
+      "to": "push-api",
+      "kind": "calls",
+      "flows": [
+        "Checkout"
+      ]
+    },
+    {
+      "from": "mobile-gw",
+      "to": "feed-api",
+      "kind": "calls",
+      "flows": [
+        "Search"
+      ]
+    },
+    {
+      "from": "app-api",
+      "to": "app",
+      "kind": "calls",
+      "flows": [
+        "Checkout"
+      ]
+    },
+    {
+      "from": "push-api",
+      "to": "push",
+      "kind": "calls",
+      "flows": [
+        "Checkout"
+      ]
+    },
+    {
+      "from": "feed-api",
+      "to": "feed",
+      "kind": "calls",
+      "flows": [
+        "Search"
+      ]
+    },
+    {
+      "from": "app",
+      "to": "merchant-gw",
+      "kind": "calls",
+      "flows": [
+        "Checkout"
+      ]
+    },
+    {
+      "from": "feed",
+      "to": "merchant-gw",
+      "kind": "calls",
+      "flows": [
+        "Search"
+      ]
+    },
+    {
+      "from": "merchant-gw",
+      "to": "merchant-api",
+      "kind": "calls",
+      "flows": [
+        "Checkout"
+      ]
+    },
+    {
+      "from": "merchant-gw",
+      "to": "listing-api",
+      "kind": "calls",
+      "flows": [
+        "Search"
+      ]
+    },
+    {
+      "from": "merchant-api",
+      "to": "merchant",
+      "kind": "calls",
+      "flows": [
+        "Checkout"
+      ]
+    },
+    {
+      "from": "listing-api",
+      "to": "listing",
+      "kind": "calls",
+      "flows": [
+        "Search"
+      ]
+    },
+    {
+      "from": "merchant",
+      "to": "payment-api",
+      "kind": "calls",
+      "flows": [
+        "Checkout"
+      ]
+    },
+    {
+      "from": "listing",
+      "to": "search-gw",
+      "kind": "calls",
+      "flows": [
+        "Search"
+      ]
+    },
+    {
+      "from": "search-gw",
+      "to": "search-api",
+      "kind": "calls",
+      "flows": [
+        "Search"
+      ]
+    },
+    {
+      "from": "search-gw",
+      "to": "suggest-api",
+      "kind": "calls",
+      "flows": [
+        "Search"
+      ]
+    },
+    {
+      "from": "search-api",
+      "to": "search",
+      "kind": "calls",
+      "flows": [
+        "Search"
+      ]
+    },
+    {
+      "from": "suggest-api",
+      "to": "suggest",
+      "kind": "calls",
+      "flows": [
+        "Search"
+      ]
+    },
+    {
+      "from": "search",
+      "to": "search-index",
+      "kind": "calls",
+      "flows": [
+        "Search"
+      ]
+    },
+    {
+      "from": "suggest",
+      "to": "suggest-cache",
+      "kind": "calls",
+      "flows": [
+        "Search"
+      ]
+    },
+    {
+      "from": "ing-internal",
+      "to": "partner-gw",
+      "kind": "calls",
+      "flows": [
+        "Internal"
+      ]
+    },
+    {
+      "from": "partner-gw",
+      "to": "partner-api",
+      "kind": "calls",
+      "flows": [
+        "Refund"
+      ]
+    },
+    {
+      "from": "partner-gw",
+      "to": "webhook-api",
+      "kind": "calls",
+      "flows": [
+        "Internal"
+      ]
+    },
+    {
+      "from": "partner-api",
+      "to": "partner",
+      "kind": "calls",
+      "flows": [
+        "Refund"
+      ]
+    },
+    {
+      "from": "webhook-api",
+      "to": "webhook",
+      "kind": "calls",
+      "flows": [
+        "Internal"
+      ]
+    },
+    {
+      "from": "partner",
+      "to": "refund-desk",
+      "kind": "calls",
+      "flows": [
+        "Refund"
+      ]
+    },
+    {
+      "from": "webhook",
+      "to": "ops-api",
+      "kind": "calls",
+      "flows": [
+        "Internal"
+      ]
+    },
+    {
+      "from": "refund-desk",
+      "to": "refund-console",
+      "kind": "calls",
+      "flows": [
+        "Refund"
+      ]
+    },
+    {
+      "from": "ops-api",
+      "to": "ops-runner",
+      "kind": "calls",
+      "flows": [
+        "Internal"
+      ]
+    },
+    {
+      "from": "refund-console",
+      "to": "refund-api",
+      "kind": "calls",
+      "flows": [
+        "Refund"
+      ]
+    },
+    {
+      "from": "ops-runner",
+      "to": "legacy-batch-vm",
+      "kind": "calls",
+      "flows": [
+        "Internal"
+      ]
+    }
+  ]
+}

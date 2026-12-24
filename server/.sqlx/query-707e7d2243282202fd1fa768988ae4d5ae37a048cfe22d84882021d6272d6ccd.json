@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO flow_edges (flow_id, edge_id) SELECT $1, u.edge FROM UNNEST($2::uuid[]) AS u(edge) ON CONFLICT DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "UuidArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "707e7d2243282202fd1fa768988ae4d5ae37a048cfe22d84882021d6272d6ccd"
+}

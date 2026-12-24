@@ -1,0 +1,35 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT accept_small,\n                  NOT EXISTS (SELECT 1 FROM sync_runs r WHERE r.source_id = s.id AND r.status IN ('complete', 'partial')) AS \"first!\"\n           FROM sources s WHERE id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "accept_small",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "sources",
+            "name": "accept_small"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "first!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      null
+    ]
+  },
+  "hash": "c8c578072b00b521f5424c0b64f8471c2661957fc6ded0015e7045035fc14012"
+}

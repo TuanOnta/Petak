@@ -1,0 +1,244 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT a.id AS \"id!\", a.name AS \"name!\", a.type AS \"type_id!\", a.raw_type AS \"raw_type!\",\n                      a.technology AS \"technology?\", a.namespace AS \"namespace?\", a.labels AS \"labels!\",\n                      a.details AS \"details!\", a.parent_id AS \"parent_id?\", a.source_id AS \"source_id!\",\n                      s.name AS \"source_name!\", s.kind AS \"source_kind!\", a.team_id AS \"team_id?\",\n                      a.team_reason AS \"team_reason?\", a.team_rule_id AS \"team_rule_id?\", u.display_name AS \"set_by?\",\n                      a.first_seen_at AS \"first_seen_at!\", a.last_seen_at AS \"last_seen_at!\",\n                      a.missing_since AS \"missing_since?\"\n               FROM assets a\n               JOIN sources s ON s.id = a.source_id\n               LEFT JOIN manual_owners m ON m.asset_id = coalesce(a.parent_id, a.id)\n               LEFT JOIN users u ON u.id = m.set_by\n               WHERE a.id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "assets",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "name!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "assets",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "type_id!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "assets",
+            "name": "type"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "raw_type!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "assets",
+            "name": "raw_type"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "technology?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "assets",
+            "name": "technology"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "namespace?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "assets",
+            "name": "namespace"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "labels!",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "assets",
+            "name": "labels"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "details!",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "assets",
+            "name": "details"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "parent_id?",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "assets",
+            "name": "parent_id"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "source_id!",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "assets",
+            "name": "source_id"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "source_name!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "sources",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "source_kind!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "sources",
+            "name": "kind"
+          }
+        }
+      },
+      {
+        "ordinal": 12,
+        "name": "team_id?",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "assets",
+            "name": "team_id"
+          }
+        }
+      },
+      {
+        "ordinal": 13,
+        "name": "team_reason?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "assets",
+            "name": "team_reason"
+          }
+        }
+      },
+      {
+        "ordinal": 14,
+        "name": "team_rule_id?",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "assets",
+            "name": "team_rule_id"
+          }
+        }
+      },
+      {
+        "ordinal": 15,
+        "name": "set_by?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "display_name"
+          }
+        }
+      },
+      {
+        "ordinal": 16,
+        "name": "first_seen_at!",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "assets",
+            "name": "first_seen_at"
+          }
+        }
+      },
+      {
+        "ordinal": 17,
+        "name": "last_seen_at!",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "assets",
+            "name": "last_seen_at"
+          }
+        }
+      },
+      {
+        "ordinal": 18,
+        "name": "missing_since?",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "assets",
+            "name": "missing_since"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      false,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "482ff1f68f7c67bca0338bd83a57e1140423445ca8255173f6640b9a8aab087a"
+}

@@ -1,0 +1,119 @@
+.side {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex: 0 0 345px;
+  flex-direction: column;
+  gap: 20px;
+  height: 100vh;
+  padding: 32px 0 28px 28px;
+}
+
+.words {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.all {
+  align-self: flex-start;
+}
+
+.area {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 100vh;
+  padding: 24px 24px 24px 20px;
+}
+
+.area tbody .row > * {
+  height: 84px;
+}
+
+.asset {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.holds {
+  font-size: 20px;
+  font-weight: 800;
+}
+
+.see {
+  display: block;
+  width: fit-content;
+  height: 28px;
+  margin-left: -8px;
+  padding: 0 8px;
+  border-radius: 8px;
+  color: var(--ground);
+  font-size: 14px;
+  line-height: 28px;
+}
+
+.see:hover {
+  background: var(--sheet-hover);
+}
+
+.choose,
+.done {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.select {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+  height: 44px;
+  padding: 0 10px;
+  border: 2px solid var(--outline);
+  border-radius: 10px;
+  background: var(--paper);
+  font-weight: 700;
+}
+
+.select span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.select:hover {
+  background: var(--sheet-hover);
+}
+
+.shown {
+  display: flex;
+  gap: 16px;
+  margin: -4px 4px 0;
+  color: var(--sheet-muted);
+  font-weight: 700;
+}
+
+.shown a {
+  color: var(--ground);
+  font-weight: 800;
+}
+
+.shown a:hover {
+  text-decoration: underline;
+}
+
+.area :global([role="option"]) {
+  min-height: 40px;
+  margin: 0;
+  border-radius: 8px;
+  color: var(--deep);
+}
+
+.area :global([role="option"][aria-selected="true"]) {
+  background: var(--sheet-hover);
+}

@@ -1,0 +1,49 @@
+# petak for your own server. See INSTALL.md.
+#
+#   docker compose --file deploy/compose.yaml --env-file deploy/petak.env up --detach
+
+name: petak
+
+services:
+  petak:
+    image: ${PETAK_IMAGE:-petak:0.1.0}
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://petak:${PETAK_DB_PASSWORD:?set it in petak.env}@db:5432/petak
+      PETAK_PUBLIC_URL: https://${PETAK_HOST:?set it in petak.env}
+      PETAK_COLLECTOR_IMAGE: ${PETAK_IMAGE:-petak:0.1.0}
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  db:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: petak
+      POSTGRES_PASSWORD: ${PETAK_DB_PASSWORD:?set it in petak.env}
+      POSTGRES_DB: petak
+    volumes:
+      - db:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready --username petak --dbname petak"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # Gets a certificate by itself. Leave it out when you already have something that ends TLS.
+  proxy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on: [petak]
+    ports: ["80:80", "443:443"]
+    command: ["caddy", "reverse-proxy", "--from", "${PETAK_HOST:?set it in petak.env}", "--to", "petak:8080"]
+    volumes:
+      - certificates:/data
+
+volumes:
+  db:
+  certificates:

@@ -1,0 +1,101 @@
+.shell {
+  display: flex;
+  min-height: 100vh;
+}
+
+.skip {
+  position: absolute;
+  z-index: 2;
+  left: 96px;
+  top: -60px;
+  padding: 10px 16px;
+  border-radius: 10px;
+  background: var(--yellow);
+  color: var(--deep);
+  font-weight: 800;
+}
+
+.skip:focus {
+  top: 12px;
+}
+
+.menu {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex: 0 0 84px;
+  flex-direction: column;
+  gap: 6px;
+  height: 100vh;
+  padding: 16px 8px;
+  background: var(--deep);
+}
+
+.item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 66px;
+  border-radius: 12px;
+  color: var(--menu);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  transition:
+    transform 140ms var(--quick),
+    background-color 160ms ease,
+    color 160ms ease;
+}
+
+.item[aria-current="page"] {
+  background: var(--ground);
+  color: var(--yellow);
+}
+
+.item:active {
+  transform: scale(0.97);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .item:not([aria-current]):hover {
+    background: var(--row-hover);
+    color: #ffffff;
+  }
+}
+
+.glyph {
+  position: relative;
+  display: flex;
+}
+
+.dot {
+  position: absolute;
+  top: -3px;
+  right: -6px;
+  width: 11px;
+  height: 11px;
+  border: 2px solid var(--deep);
+  border-radius: 50%;
+  background: var(--coral);
+}
+
+.end {
+  margin-top: auto;
+}
+
+.synced {
+  padding: 4px 0;
+  color: var(--menu);
+  font-size: 12px;
+  line-height: 1.3;
+  text-align: center;
+}
+
+.page {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  outline: 0;
+}

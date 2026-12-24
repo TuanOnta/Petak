@@ -1,0 +1,715 @@
+{
+  "impact": {
+    "lb-public": {
+      "groups": [],
+      "assetCount": 0,
+      "bestView": "pla"
+    },
+    "lb-internal": {
+      "groups": [],
+      "assetCount": 0,
+      "bestView": "pla"
+    },
+    "ing-checkout": {
+      "groups": [
+        "lb-public"
+      ],
+      "assetCount": 2,
+      "bestView": "pla"
+    },
+    "ing-partner": {
+      "groups": [
+        "lb-public"
+      ],
+      "assetCount": 2,
+      "bestView": "pla"
+    },
+    "ing-internal": {
+      "groups": [
+        "lb-internal"
+      ],
+      "assetCount": 2,
+      "bestView": "pla"
+    },
+    "checkout-api": {
+      "groups": [
+        "ing-checkout",
+        "lb-public"
+      ],
+      "assetCount": 8,
+      "bestView": "pay"
+    },
+    "payment-api": {
+      "groups": [
+        "app",
+        "app-api",
+        "feed",
+        "feed-api",
+        "ing-checkout",
+        "lb-public",
+        "merchant",
+        "merchant-api",
+        "merchant-gw",
+        "mobile-edge",
+        "mobile-gw"
+      ],
+      "assetCount": 530,
+      "bestView": "pay"
+    },
+    "refund-api": {
+      "groups": [
+        "ing-internal",
+        "ing-partner",
+        "lb-internal",
+        "lb-public",
+        "partner",
+        "partner-api",
+        "partner-gw",
+        "refund-console",
+        "refund-desk"
+      ],
+      "assetCount": 121,
+      "bestView": "pay"
+    },
+    "notif-api": {
+      "groups": [
+        "ing-internal",
+        "lb-internal"
+      ],
+      "assetCount": 6,
+      "bestView": "pay"
+    },
+    "checkout": {
+      "groups": [
+        "checkout-api",
+        "ing-checkout",
+        "lb-public"
+      ],
+      "assetCount": 11,
+      "bestView": "pay"
+    },
+    "payment": {
+      "groups": [
+        "app",
+        "app-api",
+        "feed",
+        "feed-api",
+        "ing-checkout",
+        "lb-public",
+        "merchant",
+        "merchant-api",
+        "merchant-gw",
+        "mobile-edge",
+        "mobile-gw",
+        "payment-api"
+      ],
+      "assetCount": 534,
+      "bestView": "pay"
+    },
+    "refund": {
+      "groups": [
+        "ing-internal",
+        "ing-partner",
+        "lb-internal",
+        "lb-public",
+        "partner",
+        "partner-api",
+        "partner-gw",
+        "refund-api",
+        "refund-console",
+        "refund-desk"
+      ],
+      "assetCount": 123,
+      "bestView": "pay"
+    },
+    "notif": {
+      "groups": [
+        "ing-internal",
+        "lb-internal",
+        "notif-api"
+      ],
+      "assetCount": 8,
+      "bestView": "pay"
+    },
+    "redis-session": {
+      "groups": [
+        "checkout",
+        "checkout-api",
+        "ing-checkout",
+        "lb-public"
+      ],
+      "assetCount": 75,
+      "bestView": "pay"
+    },
+    "pg-transactions": {
+      "groups": [
+        "app",
+        "app-api",
+        "feed",
+        "feed-api",
+        "ing-checkout",
+        "ing-internal",
+        "ing-partner",
+        "lb-internal",
+        "lb-public",
+        "merchant",
+        "merchant-api",
+        "merchant-gw",
+        "mobile-edge",
+        "mobile-gw",
+        "partner",
+        "partner-api",
+        "partner-gw",
+        "payment",
+        "payment-api",
+        "refund",
+        "refund-api",
+        "refund-console",
+        "refund-desk"
+      ],
+      "assetCount": 783,
+      "bestView": "pay"
+    },
+    "kafka-events": {
+      "groups": [
+        "ing-internal",
+        "lb-internal",
+        "notif",
+        "notif-api"
+      ],
+      "assetCount": 48,
+      "bestView": "pay"
+    },
+    "ledger-api": {
+      "groups": [
+        "app",
+        "app-api",
+        "feed",
+        "feed-api",
+        "ing-checkout",
+        "lb-public",
+        "merchant",
+        "merchant-api",
+        "merchant-gw",
+        "mobile-edge",
+        "mobile-gw",
+        "payment",
+        "payment-api"
+      ],
+      "assetCount": 630,
+      "bestView": "pay"
+    },
+    "ledger": {
+      "groups": [
+        "app",
+        "app-api",
+        "feed",
+        "feed-api",
+        "ing-checkout",
+        "lb-public",
+        "ledger-api",
+        "merchant",
+        "merchant-api",
+        "merchant-gw",
+        "mobile-edge",
+        "mobile-gw",
+        "payment",
+        "payment-api"
+      ],
+      "assetCount": 633,
+      "bestView": "dat"
+    },
+    "pg-ledger": {
+      "groups": [
+        "app",
+        "app-api",
+        "feed",
+        "feed-api",
+        "ing-checkout",
+        "lb-public",
+        "ledger",
+        "ledger-api",
+        "merchant",
+        "merchant-api",
+        "merchant-gw",
+        "mobile-edge",
+        "mobile-gw",
+        "payment",
+        "payment-api"
+      ],
+      "assetCount": 661,
+      "bestView": "dat"
+    },
+    "legacy-fraud-vm": {
+      "groups": [
+        "app",
+        "app-api",
+        "feed",
+        "feed-api",
+        "ing-checkout",
+        "lb-public",
+        "merchant",
+        "merchant-api",
+        "merchant-gw",
+        "mobile-edge",
+        "mobile-gw",
+        "payment",
+        "payment-api"
+      ],
+      "assetCount": 630,
+      "bestView": "pay"
+    },
+    "legacy-report-vm": {
+      "groups": [
+        "app",
+        "app-api",
+        "feed",
+        "feed-api",
+        "ing-checkout",
+        "lb-public",
+        "ledger",
+        "ledger-api",
+        "merchant",
+        "merchant-api",
+        "merchant-gw",
+        "mobile-edge",
+        "mobile-gw",
+        "payment",
+        "payment-api"
+      ],
+      "assetCount": 661,
+      "bestView": "dat"
+    },
+    "legacy-batch-vm": {
+      "groups": [
+        "ing-internal",
+        "lb-internal",
+        "ops-api",
+        "ops-runner",
+        "partner-gw",
+        "webhook",
+        "webhook-api"
+      ],
+      "assetCount": 72,
+      "bestView": "int"
+    },
+    "mobile-edge": {
+      "groups": [],
+      "assetCount": 0,
+      "bestView": "mob"
+    },
+    "mobile-gw": {
+      "groups": [
+        "mobile-edge"
+      ],
+      "assetCount": 4,
+      "bestView": "mob"
+    },
+    "app-api": {
+      "groups": [
+        "mobile-edge",
+        "mobile-gw"
+      ],
+      "assetCount": 12,
+      "bestView": "mob"
+    },
+    "push-api": {
+      "groups": [
+        "mobile-edge",
+        "mobile-gw"
+      ],
+      "assetCount": 12,
+      "bestView": "mob"
+    },
+    "feed-api": {
+      "groups": [
+        "mobile-edge",
+        "mobile-gw"
+      ],
+      "assetCount": 12,
+      "bestView": "mob"
+    },
+    "app": {
+      "groups": [
+        "app-api",
+        "mobile-edge",
+        "mobile-gw"
+      ],
+      "assetCount": 24,
+      "bestView": "mob"
+    },
+    "push": {
+      "groups": [
+        "mobile-edge",
+        "mobile-gw",
+        "push-api"
+      ],
+      "assetCount": 16,
+      "bestView": "mob"
+    },
+    "feed": {
+      "groups": [
+        "feed-api",
+        "mobile-edge",
+        "mobile-gw"
+      ],
+      "assetCount": 18,
+      "bestView": "mob"
+    },
+    "merchant-gw": {
+      "groups": [
+        "app",
+        "app-api",
+        "feed",
+        "feed-api",
+        "mobile-edge",
+        "mobile-gw"
+      ],
+      "assetCount": 380,
+      "bestView": "mob"
+    },
+    "merchant-api": {
+      "groups": [
+        "app",
+        "app-api",
+        "feed",
+        "feed-api",
+        "merchant-gw",
+        "mobile-edge",
+        "mobile-gw"
+      ],
+      "assetCount": 386,
+      "bestView": "mer"
+    },
+    "listing-api": {
+      "groups": [
+        "app",
+        "app-api",
+        "feed",
+        "feed-api",
+        "merchant-gw",
+        "mobile-edge",
+        "mobile-gw"
+      ],
+      "assetCount": 386,
+      "bestView": "mer"
+    },
+    "merchant": {
+      "groups": [
+        "app",
+        "app-api",
+        "feed",
+        "feed-api",
+        "merchant-api",
+        "merchant-gw",
+        "mobile-edge",
+        "mobile-gw"
+      ],
+      "assetCount": 392,
+      "bestView": "mer"
+    },
+    "listing": {
+      "groups": [
+        "app",
+        "app-api",
+        "feed",
+        "feed-api",
+        "listing-api",
+        "merchant-gw",
+        "mobile-edge",
+        "mobile-gw"
+      ],
+      "assetCount": 391,
+      "bestView": "mer"
+    },
+    "search-gw": {
+      "groups": [
+        "app",
+        "app-api",
+        "feed",
+        "feed-api",
+        "listing",
+        "listing-api",
+        "merchant-gw",
+        "mobile-edge",
+        "mobile-gw"
+      ],
+      "assetCount": 487,
+      "bestView": "mer"
+    },
+    "search-api": {
+      "groups": [
+        "app",
+        "app-api",
+        "feed",
+        "feed-api",
+        "listing",
+        "listing-api",
+        "merchant-gw",
+        "mobile-edge",
+        "mobile-gw",
+        "search-gw"
+      ],
+      "assetCount": 491,
+      "bestView": "sea"
+    },
+    "suggest-api": {
+      "groups": [
+        "app",
+        "app-api",
+        "feed",
+        "feed-api",
+        "listing",
+        "listing-api",
+        "merchant-gw",
+        "mobile-edge",
+        "mobile-gw",
+        "search-gw"
+      ],
+      "assetCount": 491,
+      "bestView": "sea"
+    },
+    "search": {
+      "groups": [
+        "app",
+        "app-api",
+        "feed",
+        "feed-api",
+        "listing",
+        "listing-api",
+        "merchant-gw",
+        "mobile-edge",
+        "mobile-gw",
+        "search-api",
+        "search-gw"
+      ],
+      "assetCount": 495,
+      "bestView": "sea"
+    },
+    "suggest": {
+      "groups": [
+        "app",
+        "app-api",
+        "feed",
+        "feed-api",
+        "listing",
+        "listing-api",
+        "merchant-gw",
+        "mobile-edge",
+        "mobile-gw",
+        "search-gw",
+        "suggest-api"
+      ],
+      "assetCount": 494,
+      "bestView": "sea"
+    },
+    "search-index": {
+      "groups": [
+        "app",
+        "app-api",
+        "feed",
+        "feed-api",
+        "listing",
+        "listing-api",
+        "merchant-gw",
+        "mobile-edge",
+        "mobile-gw",
+        "search",
+        "search-api",
+        "search-gw"
+      ],
+      "assetCount": 567,
+      "bestView": "sea"
+    },
+    "suggest-cache": {
+      "groups": [
+        "app",
+        "app-api",
+        "feed",
+        "feed-api",
+        "listing",
+        "listing-api",
+        "merchant-gw",
+        "mobile-edge",
+        "mobile-gw",
+        "search-gw",
+        "suggest",
+        "suggest-api"
+      ],
+      "assetCount": 534,
+      "bestView": "sea"
+    },
+    "partner-gw": {
+      "groups": [
+        "ing-internal",
+        "lb-internal"
+      ],
+      "assetCount": 6,
+      "bestView": "par"
+    },
+    "partner-api": {
+      "groups": [
+        "ing-internal",
+        "lb-internal",
+        "partner-gw"
+      ],
+      "assetCount": 9,
+      "bestView": "par"
+    },
+    "webhook-api": {
+      "groups": [
+        "ing-internal",
+        "lb-internal",
+        "partner-gw"
+      ],
+      "assetCount": 9,
+      "bestView": "par"
+    },
+    "partner": {
+      "groups": [
+        "ing-internal",
+        "lb-internal",
+        "partner-api",
+        "partner-gw"
+      ],
+      "assetCount": 14,
+      "bestView": "par"
+    },
+    "webhook": {
+      "groups": [
+        "ing-internal",
+        "lb-internal",
+        "partner-gw",
+        "webhook-api"
+      ],
+      "assetCount": 12,
+      "bestView": "par"
+    },
+    "refund-desk": {
+      "groups": [
+        "ing-internal",
+        "lb-internal",
+        "partner",
+        "partner-api",
+        "partner-gw"
+      ],
+      "assetCount": 88,
+      "bestView": "par"
+    },
+    "ops-api": {
+      "groups": [
+        "ing-internal",
+        "lb-internal",
+        "partner-gw",
+        "webhook",
+        "webhook-api"
+      ],
+      "assetCount": 50,
+      "bestView": "par"
+    },
+    "refund-console": {
+      "groups": [
+        "ing-internal",
+        "lb-internal",
+        "partner",
+        "partner-api",
+        "partner-gw",
+        "refund-desk"
+      ],
+      "assetCount": 91,
+      "bestView": "int"
+    },
+    "ops-runner": {
+      "groups": [
+        "ing-internal",
+        "lb-internal",
+        "ops-api",
+        "partner-gw",
+        "webhook",
+        "webhook-api"
+      ],
+      "assetCount": 54,
+      "bestView": "int"
+    }
+  },
+  "routes": [
+    {
+      "from": "lb-public",
+      "to": "pg-ledger",
+      "shortest": [
+        [
+          "lb-public",
+          "ing-checkout",
+          "payment-api",
+          "payment",
+          "ledger-api",
+          "ledger",
+          "pg-ledger"
+        ]
+      ],
+      "reversed": false,
+      "total": 1
+    },
+    {
+      "from": "lb-public",
+      "to": "legacy-fraud-vm",
+      "shortest": [
+        [
+          "lb-public",
+          "ing-checkout",
+          "payment-api",
+          "payment",
+          "legacy-fraud-vm"
+        ]
+      ],
+      "reversed": false,
+      "total": 1
+    },
+    {
+      "from": "mobile-edge",
+      "to": "pg-transactions",
+      "shortest": [
+        [
+          "mobile-edge",
+          "mobile-gw",
+          "app-api",
+          "app",
+          "merchant-gw",
+          "merchant-api",
+          "merchant",
+          "payment-api",
+          "payment",
+          "pg-transactions"
+        ],
+        [
+          "mobile-edge",
+          "mobile-gw",
+          "feed-api",
+          "feed",
+          "merchant-gw",
+          "merchant-api",
+          "merchant",
+          "payment-api",
+          "payment",
+          "pg-transactions"
+        ]
+      ],
+      "reversed": false,
+      "total": 2
+    },
+    {
+      "from": "refund",
+      "to": "lb-public",
+      "shortest": [],
+      "reversed": true,
+      "total": 0
+    },
+    {
+      "from": "checkout",
+      "to": "kafka-events",
+      "shortest": [],
+      "reversed": false,
+      "total": 0
+    }
+  ]
+}

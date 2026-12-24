@@ -1,0 +1,55 @@
+.name {
+  /* On a line of its own, so a hyphen never breaks it in two. */
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.actions > * {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.teams {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.missing {
+  padding: 12px 14px;
+  border: 2px dashed var(--outline);
+  border-radius: 12px;
+  font-weight: 700;
+}
+
+.routes {
+  align-self: flex-start;
+  margin-left: -10px;
+  font-weight: 700;
+}
+
+.pick {
+  color: var(--ground);
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
+.pick:hover {
+  text-decoration: underline;
+}
+
+.line[data-state="affected"] > * {
+  background: #fff6cf;
+}
+
+.line[data-state="selected"] > * {
+  background: var(--warn);
+}

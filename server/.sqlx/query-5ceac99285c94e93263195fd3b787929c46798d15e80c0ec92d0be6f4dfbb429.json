@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM edges WHERE source_id IS NOT NULL AND missing_since < $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "5ceac99285c94e93263195fd3b787929c46798d15e80c0ec92d0be6f4dfbb429"
+}

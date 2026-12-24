@@ -1,0 +1,447 @@
+---
+source: crates/petak-collector/tests/kubernetes.rs
+expression: snapshot
+---
+{
+  "complete": true,
+  "assets": [
+    {
+      "externalId": "apps/DaemonSet/logging/node-logs",
+      "type": "daemonset",
+      "technology": "loki",
+      "name": "node-logs",
+      "namespace": "logging"
+    },
+    {
+      "externalId": "apps/Deployment/payments/payment",
+      "type": "deployment",
+      "name": "payment",
+      "namespace": "payments",
+      "labels": {
+        "app.kubernetes.io/part-of": "checkout",
+        "team": "payment"
+      }
+    },
+    {
+      "externalId": "apps/StatefulSet/payments/pg-transactions",
+      "type": "statefulset",
+      "technology": "postgresql",
+      "name": "pg-transactions",
+      "namespace": "payments"
+    },
+    {
+      "externalId": "argoproj.io/Rollout/payments/canary",
+      "type": "Rollout",
+      "technology": "nginx",
+      "name": "canary",
+      "namespace": "payments"
+    },
+    {
+      "externalId": "batch/CronJob/payments/nightly-report",
+      "type": "cronjob",
+      "name": "nightly-report",
+      "namespace": "payments"
+    },
+    {
+      "externalId": "batch/Job/payments/migrate-ledger",
+      "type": "job",
+      "name": "migrate-ledger",
+      "namespace": "payments"
+    },
+    {
+      "externalId": "core/LoadBalancer/payments/web-public",
+      "type": "load-balancer",
+      "name": "web-public",
+      "namespace": "payments",
+      "labels": {
+        "app": "web-public"
+      }
+    },
+    {
+      "externalId": "core/Node/-/node-01",
+      "type": "kubernetes-node",
+      "name": "node-01"
+    },
+    {
+      "externalId": "core/Node/-/node-02",
+      "type": "kubernetes-node",
+      "name": "node-02"
+    },
+    {
+      "externalId": "core/PersistentVolumeClaim/payments/data-pg-transactions-0",
+      "type": "persistent-volume-claim",
+      "name": "data-pg-transactions-0",
+      "namespace": "payments"
+    },
+    {
+      "externalId": "core/PersistentVolumeClaim/payments/not-mounted",
+      "type": "persistent-volume-claim",
+      "name": "not-mounted",
+      "namespace": "payments"
+    },
+    {
+      "externalId": "core/Pod/kube-system/kube-apiserver-node-01",
+      "type": "pod",
+      "name": "kube-apiserver-node-01",
+      "namespace": "kube-system"
+    },
+    {
+      "externalId": "core/Pod/logging/node-logs-11111",
+      "parent": "apps/DaemonSet/logging/node-logs",
+      "type": "pod",
+      "name": "node-logs-11111",
+      "namespace": "logging"
+    },
+    {
+      "externalId": "core/Pod/payments/canary-55c-qq1",
+      "parent": "argoproj.io/Rollout/payments/canary",
+      "type": "pod",
+      "name": "canary-55c-qq1",
+      "namespace": "payments"
+    },
+    {
+      "externalId": "core/Pod/payments/debug-shell",
+      "type": "pod",
+      "name": "debug-shell",
+      "namespace": "payments",
+      "labels": {
+        "owner": "ana"
+      }
+    },
+    {
+      "externalId": "core/Pod/payments/nightly-report-2911-x7k2p",
+      "parent": "batch/CronJob/payments/nightly-report",
+      "type": "pod",
+      "name": "nightly-report-2911-x7k2p",
+      "namespace": "payments"
+    },
+    {
+      "externalId": "core/Pod/payments/payment-7d9f-152w3",
+      "parent": "apps/Deployment/payments/payment",
+      "type": "pod",
+      "name": "payment-7d9f-152w3",
+      "namespace": "payments"
+    },
+    {
+      "externalId": "core/Pod/payments/payment-7d9f-3gv71",
+      "parent": "apps/Deployment/payments/payment",
+      "type": "pod",
+      "name": "payment-7d9f-3gv71",
+      "namespace": "payments"
+    },
+    {
+      "externalId": "core/Pod/payments/pg-transactions-0",
+      "parent": "apps/StatefulSet/payments/pg-transactions",
+      "type": "pod",
+      "name": "pg-transactions-0",
+      "namespace": "payments"
+    },
+    {
+      "externalId": "core/Service/payments/card-network",
+      "type": "external-api",
+      "name": "card-network",
+      "namespace": "payments",
+      "labels": {
+        "app": "card-network"
+      }
+    },
+    {
+      "externalId": "core/Service/payments/everything",
+      "type": "kubernetes-service",
+      "name": "everything",
+      "namespace": "payments",
+      "labels": {
+        "app": "everything"
+      }
+    },
+    {
+      "externalId": "core/Service/payments/payment-api",
+      "type": "kubernetes-service",
+      "name": "payment-api",
+      "namespace": "payments",
+      "labels": {
+        "app": "payment-api"
+      }
+    },
+    {
+      "externalId": "core/Service/payments/selects-nothing",
+      "type": "kubernetes-service",
+      "name": "selects-nothing",
+      "namespace": "payments",
+      "labels": {
+        "app": "selects-nothing"
+      }
+    },
+    {
+      "externalId": "core/Service/payments/web-public",
+      "type": "kubernetes-service",
+      "name": "web-public",
+      "namespace": "payments",
+      "labels": {
+        "app": "web-public"
+      }
+    },
+    {
+      "externalId": "gateway.networking.k8s.io/Gateway/gateways/edge",
+      "type": "gateway",
+      "name": "edge",
+      "namespace": "gateways"
+    },
+    {
+      "externalId": "gateway.networking.k8s.io/HTTPRoute/payments/pay-route",
+      "type": "http-route",
+      "name": "pay-route",
+      "namespace": "payments"
+    },
+    {
+      "externalId": "networking.k8s.io/Ingress/payments/ing-checkout",
+      "type": "ingress",
+      "name": "ing-checkout",
+      "namespace": "payments"
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "here": "apps/StatefulSet/payments/pg-transactions"
+      },
+      "to": {
+        "here": "core/PersistentVolumeClaim/payments/data-pg-transactions-0"
+      },
+      "kind": "uses",
+      "evidence": {
+        "found_in": "Volume",
+        "object": "payments/pg-transactions-0"
+      }
+    },
+    {
+      "from": {
+        "here": "batch/CronJob/payments/nightly-report"
+      },
+      "to": {
+        "here": "core/PersistentVolumeClaim/payments/not-mounted"
+      },
+      "kind": "uses",
+      "evidence": {
+        "found_in": "Volume",
+        "object": "payments/nightly-report"
+      }
+    },
+    {
+      "from": {
+        "here": "core/LoadBalancer/payments/web-public"
+      },
+      "to": {
+        "here": "core/Service/payments/web-public"
+      },
+      "kind": "calls",
+      "evidence": {
+        "over": "TCP 443, TCP 80",
+        "found_in": "Load balancer settings",
+        "object": "payments/web-public"
+      }
+    },
+    {
+      "from": {
+        "here": "core/Pod/kube-system/kube-apiserver-node-01"
+      },
+      "to": {
+        "here": "core/Node/-/node-01"
+      },
+      "kind": "runs_on",
+      "evidence": {
+        "found_in": "Pod",
+        "object": "kube-system/kube-apiserver-node-01"
+      }
+    },
+    {
+      "from": {
+        "here": "core/Pod/logging/node-logs-11111"
+      },
+      "to": {
+        "here": "core/Node/-/node-01"
+      },
+      "kind": "runs_on",
+      "evidence": {
+        "found_in": "Pod",
+        "object": "logging/node-logs-11111"
+      }
+    },
+    {
+      "from": {
+        "here": "core/Pod/payments/canary-55c-qq1"
+      },
+      "to": {
+        "here": "core/Node/-/node-01"
+      },
+      "kind": "runs_on",
+      "evidence": {
+        "found_in": "Pod",
+        "object": "payments/canary-55c-qq1"
+      }
+    },
+    {
+      "from": {
+        "here": "core/Pod/payments/debug-shell"
+      },
+      "to": {
+        "here": "core/Node/-/node-02"
+      },
+      "kind": "runs_on",
+      "evidence": {
+        "found_in": "Pod",
+        "object": "payments/debug-shell"
+      }
+    },
+    {
+      "from": {
+        "here": "core/Pod/payments/nightly-report-2911-x7k2p"
+      },
+      "to": {
+        "here": "core/Node/-/node-02"
+      },
+      "kind": "runs_on",
+      "evidence": {
+        "found_in": "Pod",
+        "object": "payments/nightly-report-2911-x7k2p"
+      }
+    },
+    {
+      "from": {
+        "here": "core/Pod/payments/payment-7d9f-152w3"
+      },
+      "to": {
+        "here": "core/Node/-/node-02"
+      },
+      "kind": "runs_on",
+      "evidence": {
+        "found_in": "Pod",
+        "object": "payments/payment-7d9f-152w3"
+      }
+    },
+    {
+      "from": {
+        "here": "core/Pod/payments/payment-7d9f-3gv71"
+      },
+      "to": {
+        "here": "core/Node/-/node-01"
+      },
+      "kind": "runs_on",
+      "evidence": {
+        "found_in": "Pod",
+        "object": "payments/payment-7d9f-3gv71"
+      }
+    },
+    {
+      "from": {
+        "here": "core/Pod/payments/pg-transactions-0"
+      },
+      "to": {
+        "here": "core/Node/-/node-01"
+      },
+      "kind": "runs_on",
+      "evidence": {
+        "found_in": "Pod",
+        "object": "payments/pg-transactions-0"
+      }
+    },
+    {
+      "from": {
+        "here": "core/Service/payments/everything"
+      },
+      "to": {
+        "here": "apps/Deployment/payments/payment"
+      },
+      "kind": "calls",
+      "evidence": {
+        "over": "TCP 9090",
+        "found_in": "Service selector",
+        "object": "payments/everything"
+      }
+    },
+    {
+      "from": {
+        "here": "core/Service/payments/everything"
+      },
+      "to": {
+        "here": "argoproj.io/Rollout/payments/canary"
+      },
+      "kind": "calls",
+      "evidence": {
+        "over": "TCP 9090",
+        "found_in": "Service selector",
+        "object": "payments/everything"
+      }
+    },
+    {
+      "from": {
+        "here": "core/Service/payments/payment-api"
+      },
+      "to": {
+        "here": "apps/Deployment/payments/payment"
+      },
+      "kind": "calls",
+      "evidence": {
+        "over": "TCP 8080",
+        "found_in": "Service selector",
+        "object": "payments/payment-api"
+      }
+    },
+    {
+      "from": {
+        "here": "gateway.networking.k8s.io/Gateway/gateways/edge"
+      },
+      "to": {
+        "here": "gateway.networking.k8s.io/HTTPRoute/payments/pay-route"
+      },
+      "kind": "calls",
+      "evidence": {
+        "found_in": "HTTPRoute",
+        "object": "payments/pay-route"
+      }
+    },
+    {
+      "from": {
+        "here": "gateway.networking.k8s.io/HTTPRoute/payments/pay-route"
+      },
+      "to": {
+        "here": "core/Service/payments/payment-api"
+      },
+      "kind": "calls",
+      "evidence": {
+        "over": "HTTP 80",
+        "found_in": "HTTPRoute",
+        "object": "payments/pay-route"
+      }
+    },
+    {
+      "from": {
+        "here": "networking.k8s.io/Ingress/payments/ing-checkout"
+      },
+      "to": {
+        "here": "core/Service/payments/payment-api"
+      },
+      "kind": "calls",
+      "evidence": {
+        "over": "HTTP 80",
+        "found_in": "Ingress rule",
+        "object": "payments/ing-checkout"
+      }
+    },
+    {
+      "from": {
+        "here": "networking.k8s.io/Ingress/payments/ing-checkout"
+      },
+      "to": {
+        "here": "core/Service/payments/selects-nothing"
+      },
+      "kind": "calls",
+      "evidence": {
+        "over": "HTTP",
+        "found_in": "Ingress rule",
+        "object": "payments/ing-checkout"
+      }
+    }
+  ],
+  "problems": []
+}

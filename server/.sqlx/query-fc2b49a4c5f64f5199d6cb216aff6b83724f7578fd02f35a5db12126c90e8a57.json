@@ -1,0 +1,95 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT e.id AS \"id!\", e.from_id AS \"from_id!\", e.to_id AS \"to_id!\", e.kind AS \"kind!\",\n                      e.evidence AS \"evidence!\", e.source_id IS NULL AS \"manual!\", s.name AS \"source_name?\"\n               FROM edges e LEFT JOIN sources s ON s.id = e.source_id\n               WHERE e.id = ANY($1)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "edges",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "from_id!",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "edges",
+            "name": "from_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "to_id!",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "edges",
+            "name": "to_id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "kind!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "edges",
+            "name": "kind"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "evidence!",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "edges",
+            "name": "evidence"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "manual!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 6,
+        "name": "source_name?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "sources",
+            "name": "name"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      null,
+      true
+    ]
+  },
+  "hash": "fc2b49a4c5f64f5199d6cb216aff6b83724f7578fd02f35a5db12126c90e8a57"
+}

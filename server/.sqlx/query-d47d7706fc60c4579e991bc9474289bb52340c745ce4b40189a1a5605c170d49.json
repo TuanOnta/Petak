@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM flow_edges WHERE flow_id = $1 AND NOT edge_id = ANY($2)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "UuidArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "d47d7706fc60c4579e991bc9474289bb52340c745ce4b40189a1a5605c170d49"
+}

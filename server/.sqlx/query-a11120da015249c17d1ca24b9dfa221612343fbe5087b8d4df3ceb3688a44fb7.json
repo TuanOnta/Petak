@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE assets m SET team_id = g.team_id, team_reason = CASE WHEN g.team_id IS NULL THEN NULL ELSE 'parent' END,\n                             team_rule_id = NULL\n         FROM assets g\n         WHERE m.parent_id = g.id AND ($1::uuid IS NULL OR m.source_id = $1)\n           AND (m.team_id IS DISTINCT FROM g.team_id OR m.team_reason IS DISTINCT FROM CASE WHEN g.team_id IS NULL THEN NULL ELSE 'parent' END)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a11120da015249c17d1ca24b9dfa221612343fbe5087b8d4df3ceb3688a44fb7"
+}

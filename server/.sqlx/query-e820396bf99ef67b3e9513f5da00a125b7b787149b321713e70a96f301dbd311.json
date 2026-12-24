@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO changes (at, kind, asset_id, other_id, details)\n             SELECT $1, u.kind, u.from_id, u.to_id, u.details\n             FROM UNNEST($2::uuid[], $3::uuid[], $4::text[], $5::jsonb[]) AS u(from_id, to_id, kind, details)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Timestamptz",
+        "UuidArray",
+        "UuidArray",
+        "TextArray",
+        "JsonbArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "e820396bf99ef67b3e9513f5da00a125b7b787149b321713e70a96f301dbd311"
+}

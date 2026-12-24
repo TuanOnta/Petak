@@ -1,0 +1,15 @@
+/target
+/server/target
+node_modules
+dist
+*.env
+.env.*
+!.env.example
+*.kubeconfig
+kubeconfig*
+*.pem
+*.key
+/web/test-results
+/web/playwright-report
+/data
+*.snap.new

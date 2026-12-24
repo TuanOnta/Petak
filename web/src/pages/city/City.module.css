@@ -1,0 +1,67 @@
+.words {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.open {
+  align-self: flex-start;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fact {
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+.fact[data-tone="yellow"] {
+  color: var(--yellow);
+}
+
+.legend {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  margin-top: auto;
+}
+
+.flows {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.flows li,
+.shapes li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.shapes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px 12px;
+  color: var(--soft);
+  font-size: 14px;
+}
+
+.list {
+  margin: 60px 12px 12px;
+  overflow: auto;
+}
+
+.list a {
+  color: var(--ground);
+  font-weight: 800;
+}
+
+.list a:hover {
+  text-decoration: underline;
+}
