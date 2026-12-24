@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM assets a USING sources s\n         WHERE a.source_id = $1 AND s.id = $1 AND s.kind = 'kubernetes' AND a.parent_id IS NULL\n           AND (a.missing_since IS NOT NULL AND a.type = ANY($2) OR a.missing_since < $3 AND a.type = ANY($4))\n           AND NOT EXISTS (SELECT 1 FROM edges e WHERE e.to_id = a.id AND e.kind <> 'runs_on')\n           AND NOT EXISTS (SELECT 1 FROM edges e WHERE e.from_id = a.id AND e.source_id IS NULL)\n           AND NOT EXISTS (SELECT 1 FROM manual_owners m WHERE m.asset_id = a.id)\n           AND NOT EXISTS (SELECT 1 FROM notes n WHERE n.asset_id = a.id)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "TextArray",
+        "Timestamptz",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "af2b23256f1b38ac5a5f64405440a71d1123bd4ea0354c1fb4476a15b859025c"
+}

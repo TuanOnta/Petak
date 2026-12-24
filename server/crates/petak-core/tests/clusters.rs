@@ -3,7 +3,7 @@
 
 use petak_core::{
     calls::CallSuggester,
-    graph::{EdgeInput, Graph, GraphInput, GroupInput, Ix, SourceInput},
+    graph::{EdgeInput, Graph, GraphInput, GroupInput, HostingInput, Ix, SourceInput},
     ids::{AssetId, EdgeId, SourceId},
     impact::Holds,
     paste::{addressed, named},
@@ -126,6 +126,42 @@ fn equal_names_are_told_apart_by_where_they_are() {
     }
     let other = other.graph();
     assert_eq!(other.groups().map(|(ix, _)| other.full_name(ix)).collect::<Vec<_>>(), order);
+}
+
+#[test]
+fn one_cluster_can_be_looked_at_alone() {
+    let mut town = Town::new(&["Production", "Staging", "Servers.csv"]);
+    let database = town.add("Servers", "old-db", "server");
+    let mut pairs = Vec::new();
+    for source in ["Production", "Staging"] {
+        let (service, workload) = town.application(source, "shop/payment");
+        let node = town.add(source, "node-1", "node");
+        town.call(workload, database);
+        town.input.hostings.push(HostingInput { group: workload, hosts: vec![node], members: 3 });
+        pairs.push((service, workload, node));
+    }
+    let graph = town.graph();
+    let staging = graph.sources().iter().find(|source| &*source.name == "Staging").unwrap().id;
+    let alone = graph.only(staging);
+    // It is the same as if the other cluster had never been connected.
+    let mut without = Town { input: town.input.clone() };
+    let production = without.input.sources.iter().find(|source| source.name == "Production").unwrap().id;
+    without.input.groups.retain(|group| group.source != production);
+    let without = without.graph();
+    let shown = |graph: &Graph| {
+        let name = |ix: Ix| graph.full_name(ix);
+        let groups: Vec<String> = graph.groups().map(|(ix, _)| name(ix)).collect();
+        let links: Vec<_> = graph.links().iter().map(|link| (name(link.from), name(link.to))).collect();
+        let holds: Vec<Holds> = graph.all_holds();
+        (groups, links, holds, graph.owned_by(None).len(), graph.assets(), graph.weak_spots(&graph.all_holds()).len())
+    };
+    assert_eq!(shown(&alone), shown(&without));
+    assert_eq!(shown(&alone).0, ["node-1", "old-db", "payment", "payment"], "nobody has to be told apart here");
+    // The node and the old server hold up what is left, and nothing else.
+    let holds = |graph: &Graph, id: AssetId| graph.all_holds()[graph.place(graph.find(id).unwrap())].groups;
+    assert_eq!((holds(&graph, database), holds(&alone, database), holds(&alone, pairs[1].2)), (4, 2, 2));
+    assert_eq!(alone.find(pairs[0].1), None);
+    assert_eq!(shown(&alone.only(staging)), shown(&alone));
 }
 
 #[test]

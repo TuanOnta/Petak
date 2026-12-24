@@ -270,6 +270,15 @@ fn owned(teams: usize, owners: impl Iterator<Item = Option<TeamIx>>) -> Lists {
     Lists::new(teams + 1, &pairs)
 }
 
+/// For every group, the hostings that it carries.
+fn on_host(groups: usize, hostings: &[Hosting]) -> Lists {
+    let mut pairs: Vec<(u32, u32)> =
+        (0..).zip(hostings).flat_map(|(at, hosting)| hosting.hosts.iter().map(move |host| (host.0, at))).collect();
+    pairs.sort_unstable();
+    pairs.dedup();
+    Lists::new(groups, &pairs)
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct Graph {
     /// Sorted by name. There are only a few.
@@ -322,10 +331,6 @@ impl Graph {
                 (!hosts.is_empty()).then_some(Hosting { group, members: hosting.members, hosts })
             })
             .collect();
-        let mut on_host: Vec<(u32, u32)> =
-            (0..).zip(&hostings).flat_map(|(at, hosting)| hosting.hosts.iter().map(move |host| (host.0, at))).collect();
-        on_host.sort_unstable();
-        on_host.dedup();
 
         let owner_of = |group: &GroupInput| group.team.and_then(|team| team_by_id.get(&team).copied());
         let owned = owned(teams.len(), groups.iter().map(owner_of));
@@ -335,7 +340,7 @@ impl Graph {
             carries: Vec::new(),
             out: Lists::default(),
             inc: Lists::default(),
-            on_host: Lists::new(size, &on_host),
+            on_host: on_host(size, &hostings),
             owned,
             groups: groups
                 .into_iter()
@@ -385,6 +390,61 @@ impl Graph {
         self.carries = self.links.iter().map(Link::carries).collect();
         self.out = Lists::new(self.groups.len(), &out);
         self.inc = Lists::new(self.groups.len(), &inc);
+    }
+
+    /// The same graph with only one cluster in it, for whoever does not want to see the others. What came from files
+    /// stays, because a server outside of the clusters can belong to any of them.
+    pub fn only(&self, cluster: SourceId) -> Self {
+        let elsewhere: HashSet<SourceId> = self
+            .sources
+            .iter()
+            .filter(|source| source.is_cluster && source.id != cluster)
+            .map(|source| source.id)
+            .collect();
+        // The order stays the same, so everything that is sorted by it is still sorted.
+        let mut groups: Vec<Group> = Vec::new();
+        let places: Vec<Option<Ix>> = self
+            .groups
+            .iter()
+            .map(|group| {
+                (!elsewhere.contains(&group.source)).then(|| {
+                    groups.push(group.clone());
+                    Ix(groups.len() as u32 - 1)
+                })
+            })
+            .collect();
+        let at = |ix: &Ix| places.get(ix.at()).copied().flatten();
+        let links = self
+            .links
+            .iter()
+            .filter_map(|link| Some(Link { from: at(&link.from)?, to: at(&link.to)?, edges: link.edges.clone() }))
+            .collect();
+        let hostings: Vec<Hosting> = self
+            .hostings
+            .iter()
+            .filter_map(|hosting| {
+                let hosts: Box<[Ix]> = hosting.hosts.iter().filter_map(at).collect();
+                let group = at(&hosting.group)?;
+                (!hosts.is_empty()).then_some(Hosting { group, members: hosting.members, hosts })
+            })
+            .collect();
+        let mut graph = Self {
+            sources: self.sources.clone(),
+            teams: self.teams.clone(),
+            flows: self.flows.clone(),
+            team_by_id: self.team_by_id.clone(),
+            by_id: (0..).map(Ix).zip(&groups).map(|(ix, group)| (group.id, ix)).collect(),
+            owned: owned(self.teams.len(), groups.iter().map(|group| group.team)),
+            on_host: on_host(groups.len(), &hostings),
+            groups,
+            links,
+            hostings,
+            carries: Vec::new(),
+            out: Lists::default(),
+            inc: Lists::default(),
+        };
+        graph.wire();
+        graph
     }
 
     /// The same graph with other teams and other owners, to try something before it is saved.

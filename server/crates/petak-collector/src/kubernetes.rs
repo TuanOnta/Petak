@@ -16,7 +16,10 @@ use k8s_openapi::{
         discovery::v1::EndpointSlice,
         networking::v1::{Ingress, IngressBackend, NetworkPolicy},
     },
-    apimachinery::pkg::apis::meta::v1::{ObjectMeta, OwnerReference},
+    apimachinery::pkg::{
+        apis::meta::v1::{ObjectMeta, OwnerReference},
+        util::intstr::IntOrString,
+    },
 };
 use kube::core::{DynamicObject, PartialObjectMeta};
 use petak_core::{
@@ -37,6 +40,8 @@ const SERVICE_NAME: &str = "kubernetes.io/service-name";
 const GATEWAY_API: &str = "gateway.networking.k8s.io";
 /// So many labels of a namespace are kept.
 const PLACE_LABELS: usize = 12;
+/// More addresses outside of a cluster than anybody writes down by hand.
+const MOST_OUTSIDE: usize = 2_000;
 
 /// Everything that was read from a cluster.
 #[derive(Clone, Debug, Default)]
@@ -111,11 +116,14 @@ fn controller(meta: &ObjectMeta) -> Option<&OwnerReference> {
     owners.iter().find(|owner| owner.controller == Some(true)).or_else(|| owners.first())
 }
 
+#[derive(Default)]
 struct Builder {
     /// For every namespace, the labels that everything in it gets.
     places: BTreeMap<String, BTreeMap<String, String>>,
     assets: BTreeMap<String, SnapshotAsset>,
     edges: BTreeMap<(String, String, EdgeKind), Evidence>,
+    /// Calls to something outside of the cluster, by its address.
+    outside: BTreeMap<(String, String), Evidence>,
 }
 
 impl Builder {
@@ -149,6 +157,15 @@ impl Builder {
     fn reached_at<'a>(&mut self, id: &str, all: impl IntoIterator<Item = &'a str>) {
         if let (Some(asset), Some(addresses)) = (self.assets.get_mut(id), addresses(all)) {
             asset.details.insert(ADDRESSES.to_owned(), addresses);
+        }
+    }
+
+    /// Calls something outside of the cluster. Whether petak knows it, only the server can tell.
+    fn leads_to(&mut self, from: &str, address: &str, over: Option<String>) {
+        if self.assets.contains_key(from) && self.outside.len() < MOST_OUTSIDE {
+            let object = Some(address.to_owned());
+            let evidence = Evidence { over, found_in: Some("Address of the Service".to_owned()), object };
+            self.outside.entry((from.to_owned(), plain(address))).or_insert(evidence);
         }
     }
 
@@ -224,7 +241,7 @@ pub fn snapshot(objects: &Objects) -> Snapshot {
         let meta = &place.metadata;
         Some((meta.name.clone()?, labels_of_place(meta)))
     });
-    let mut build = Builder { places: places.collect(), assets: BTreeMap::new(), edges: BTreeMap::new() };
+    let mut build = Builder { places: places.collect(), ..Builder::default() };
 
     for node in &objects.nodes {
         let id = build.group(&Key::new("", "Node", &node.metadata), &node.metadata, None);
@@ -234,9 +251,9 @@ pub fn snapshot(objects: &Objects) -> Snapshot {
     claims_of_cluster(objects, &mut build);
     workloads(objects, &mut build);
     let home = pods(objects, &mut build);
-    services(objects, &home, &mut build);
-    ingresses(objects, &mut build);
-    gateways(objects, &mut build);
+    let entrances = services(objects, &home, &mut build);
+    ingresses(objects, &entrances, &mut build);
+    gateways(objects, &entrances, &mut build);
     let clue = |((from, to), evidence)| SnapshotEdge {
         from: End::Here(from),
         to: End::Here(to),
@@ -254,12 +271,11 @@ pub fn snapshot(objects: &Objects) -> Snapshot {
         edges: build
             .edges
             .into_iter()
-            .map(|((from, to, kind), evidence)| SnapshotEdge {
-                from: End::Here(from),
-                to: End::Here(to),
-                kind,
-                evidence,
-            })
+            .map(|((from, to, kind), evidence)| (from, End::Here(to), kind, evidence))
+            .chain(
+                build.outside.into_iter().map(|((from, to), evidence)| (from, End::At(to), EdgeKind::Calls, evidence)),
+            )
+            .map(|(from, to, kind, evidence)| SnapshotEdge { from: End::Here(from), to, kind, evidence })
             .collect(),
         problems: objects.refused.iter().map(|kind| format!("Cannot read {kind} in this cluster")).collect(),
     }
@@ -454,7 +470,32 @@ fn pods(objects: &Objects, build: &mut Builder) -> HashMap<String, String> {
     home
 }
 
-fn services(objects: &Objects, home: &HashMap<String, String>, build: &mut Builder) {
+/// The same address is written with a dot at the end in one place, and without it in another.
+fn plain(address: &str) -> String {
+    address.trim_end_matches('.').to_lowercase()
+}
+
+/// Which load balancer has an outside address.
+#[derive(Default)]
+struct Entrances(HashMap<String, BTreeSet<String>>);
+
+impl Entrances {
+    /// An Ingress or a Gateway is reached at the address of the load balancer in front of the software that serves it.
+    /// When that software fails, nobody gets in any more. Kubernetes does not say which software that is, but the same
+    /// address in both places does. Small clusters give one address to several load balancers, and then nobody knows.
+    fn connect<'a>(&self, id: &str, addresses: impl IntoIterator<Item = &'a str>, build: &mut Builder) {
+        for address in addresses {
+            if let Some(fronts) = self.0.get(&plain(address))
+                && let (Some(front), 1) = (fronts.first(), fronts.len())
+            {
+                build.edge(id, front, EdgeKind::Uses, None, "Same address", address.to_owned());
+            }
+        }
+    }
+}
+
+fn services(objects: &Objects, home: &HashMap<String, String>, build: &mut Builder) -> Entrances {
+    let mut entrances = Entrances::default();
     for service in &objects.services {
         let key = Key::new("", "Service", &service.metadata);
         let spec = service.spec.as_ref();
@@ -467,6 +508,9 @@ fn services(objects: &Objects, home: &HashMap<String, String>, build: &mut Build
         {
             KnownType::ExternalApi.id().clone_into(&mut asset.asset_type);
         }
+        if let Some(name) = spec.and_then(|spec| spec.external_name.as_deref()) {
+            build.leads_to(&id, name, None);
+        }
         if kind == Some("LoadBalancer") {
             let front = Key { kind: "LoadBalancer".to_owned(), ..key.clone() };
             let front_id = build.group(&front, &service.metadata, None);
@@ -475,8 +519,12 @@ fn services(objects: &Objects, home: &HashMap<String, String>, build: &mut Build
             }
             let balancer = service.status.as_ref().and_then(|status| status.load_balancer.as_ref());
             let points = balancer.into_iter().flat_map(|balancer| balancer.ingress.iter().flatten());
-            let outside = points.flat_map(|point| point.hostname.iter().chain(&point.ip));
-            build.reached_at(&front_id, outside.map(String::as_str));
+            let outside: Vec<&str> =
+                points.flat_map(|point| point.hostname.iter().chain(&point.ip)).map(String::as_str).collect();
+            for address in &outside {
+                entrances.0.entry(plain(address)).or_default().insert(front_id.clone());
+            }
+            build.reached_at(&front_id, outside);
             let ports = spec.into_iter().flat_map(|spec| spec.ports.iter().flatten());
             let ports: Vec<String> = ports
                 .take(3)
@@ -497,6 +545,12 @@ fn services(objects: &Objects, home: &HashMap<String, String>, build: &mut Build
             .take(3)
             .collect();
         let over = (!ports.is_empty()).then(|| ports.join(", "));
+        // Without a pod behind it, somebody has written down an address by hand. Often it is an old server.
+        for endpoint in slice.endpoints.iter().flatten().filter(|endpoint| endpoint.target_ref.is_none()) {
+            for address in &endpoint.addresses {
+                build.leads_to(&service_id(namespace, name), address, over.clone());
+            }
+        }
         for target in slice.endpoints.iter().flatten().filter_map(|endpoint| endpoint.target_ref.as_ref()) {
             if target.kind.as_deref() != Some("Pod") {
                 continue;
@@ -513,12 +567,48 @@ fn services(objects: &Objects, home: &HashMap<String, String>, build: &mut Build
             }
         }
     }
+    asleep(objects, build);
+    entrances
 }
 
-fn ingresses(objects: &Objects, build: &mut Builder) {
+/// A workload without pods has no endpoints. The Service in front of it still belongs to it, and says so with its
+/// selector. Many clusters switch things off at night, and in the morning the map must not be a different one.
+fn asleep(objects: &Objects, build: &mut Builder) {
+    let mut workloads: HashMap<&str, Vec<Workload<'_>>> = HashMap::new();
+    for one in labelled(objects).into_iter().filter(|one| !one.id.starts_with("batch/")) {
+        workloads.entry(one.namespace).or_default().push(one);
+    }
+    for service in &objects.services {
+        let Some(spec) = &service.spec else { continue };
+        let Some(selector) = spec.selector.as_ref().filter(|selector| !selector.is_empty()) else { continue };
+        let key = Key::new("", "Service", &service.metadata);
+        let ports = spec.ports.iter().flatten().take(3).map(|port| {
+            let number = match &port.target_port {
+                Some(IntOrString::Int(number)) => *number,
+                Some(IntOrString::String(_)) | None => port.port,
+            };
+            format!("{} {number}", port.protocol.as_deref().unwrap_or("TCP"))
+        });
+        let ports: Vec<String> = ports.collect();
+        for workload in workloads.get(key.namespace.as_str()).into_iter().flatten() {
+            let is_chosen = selector.iter().all(|(label, value)| workload.labels.get(label) == Some(value));
+            let known = (key.external_id(), workload.id.clone(), EdgeKind::Calls);
+            if is_chosen && !build.edges.contains_key(&known) {
+                let over = (!ports.is_empty()).then(|| ports.join(", "));
+                build.edge(&known.0, &known.1, EdgeKind::Calls, over, "Service selector", key.shown());
+            }
+        }
+    }
+}
+
+fn ingresses(objects: &Objects, entrances: &Entrances, build: &mut Builder) {
     for ingress in &objects.ingresses {
         let key = Key::new("networking.k8s.io", "Ingress", &ingress.metadata);
         let id = build.group(&key, &ingress.metadata, None);
+        let balancer = ingress.status.as_ref().and_then(|status| status.load_balancer.as_ref());
+        let points = balancer.into_iter().flat_map(|balancer| balancer.ingress.iter().flatten());
+        let outside = points.flat_map(|point| point.hostname.iter().chain(&point.ip)).map(String::as_str);
+        entrances.connect(&id, outside, build);
         let Some(spec) = &ingress.spec else { continue };
         build.reached_at(&id, spec.rules.iter().flatten().filter_map(|rule| rule.host.as_deref()));
         let paths = spec
@@ -556,12 +646,14 @@ fn list<'a>(value: &'a Value, key: &str) -> &'a [Value] {
     value.get(key).and_then(Value::as_array).map(Vec::as_slice).unwrap_or_default()
 }
 
-fn gateways(objects: &Objects, build: &mut Builder) {
+fn gateways(objects: &Objects, entrances: &Entrances, build: &mut Builder) {
     let gateway_id = |namespace: &str, name: &str| format!("{GATEWAY_API}/Gateway/{namespace}/{name}");
     for gateway in &objects.gateways {
         let id = build.group(&Key::new(GATEWAY_API, "Gateway", &gateway.metadata), &gateway.metadata, None);
         let points = gateway.data.get("status").map(|status| list(status, "addresses")).unwrap_or_default();
-        build.reached_at(&id, points.iter().filter_map(|point| text(point, "value")));
+        let points: Vec<&str> = points.iter().filter_map(|point| text(point, "value")).collect();
+        entrances.connect(&id, points.iter().copied(), build);
+        build.reached_at(&id, points);
     }
     for route in &objects.http_routes {
         let key = Key::new(GATEWAY_API, "HTTPRoute", &route.metadata);

@@ -211,7 +211,7 @@ fn tidy_edges(edges: Vec<SnapshotEdge>, home: &HashMap<String, String>, problems
                 }
                 group.map(End::Here)
             }
-            End::Other(id) => Some(End::Other(id)),
+            End::Other(_) | End::At(_) => Some(end),
         };
         let Some(to) = group_of(edge.to) else { continue };
         let Some(from_group) = group_of(edge.from.clone()) else { continue };
@@ -317,6 +317,7 @@ pub struct EdgePlan {
 pub fn plan_edges(
     edges: Vec<SnapshotEdge>,
     ids: &HashMap<String, AssetId>,
+    at: &HashMap<String, AssetId>,
     known: &Known,
     known_edges: &[KnownEdge],
     complete: bool,
@@ -324,12 +325,14 @@ pub fn plan_edges(
     let id_of = |end: End| match end {
         End::Here(id) => ids.get(&id).copied(),
         End::Other(id) => Some(id),
+        End::At(address) => at.get(&address).copied(),
     };
     let seen: Vec<SeenEdge> = edges
         .into_iter()
         .filter_map(|edge| {
             Some(SeenEdge { from: id_of(edge.from)?, to: id_of(edge.to)?, kind: edge.kind, evidence: edge.evidence })
         })
+        .filter(|edge| edge.from != edge.to)
         .collect();
     let now: BTreeSet<(AssetId, AssetId, EdgeKind)> = seen.iter().map(|edge| (edge.from, edge.to, edge.kind)).collect();
     let before: HashMap<(AssetId, AssetId, EdgeKind), &KnownEdge> =
@@ -593,7 +596,7 @@ mod tests {
         let ids: HashMap<String, AssetId> =
             [("a", 1), ("b", 2), ("c", 3)].map(|(name, number)| (name.to_owned(), id(number))).into();
         let edges = vec![edge("a", "b", EdgeKind::Calls), edge("a", "c", EdgeKind::Calls)];
-        let done = plan_edges(edges, &ids, &stored, &[], true);
+        let done = plan_edges(edges, &ids, &HashMap::new(), &stored, &[], true);
         assert_eq!(done.seen.len(), 2);
         assert_eq!(done.changes, [EdgeChange { from: id(1), to: id(2), kind: EdgeKind::Calls, added: true }]);
 
@@ -604,7 +607,10 @@ mod tests {
             kind: EdgeKind::Calls,
             missing: false,
         }];
-        assert_eq!(plan_edges(Vec::new(), &ids, &stored, &old, true).missing, [EdgeId(Uuid::from_u128(7))]);
-        assert_eq!(plan_edges(Vec::new(), &ids, &stored, &old, false).missing, []);
+        assert_eq!(
+            plan_edges(Vec::new(), &ids, &HashMap::new(), &stored, &old, true).missing,
+            [EdgeId(Uuid::from_u128(7))]
+        );
+        assert_eq!(plan_edges(Vec::new(), &ids, &HashMap::new(), &stored, &old, false).missing, []);
     }
 }

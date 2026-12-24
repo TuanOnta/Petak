@@ -1,0 +1,36 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT a.id, a.details->>'addresses' AS \"addresses!\" FROM assets a JOIN sources s ON s.id = a.source_id\n           WHERE a.parent_id IS NULL AND a.missing_since IS NULL\n             AND string_to_array(a.details->>'addresses', ', ') && $1\n             AND NOT (s.kind = 'kubernetes' AND a.type = $2)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "assets",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "addresses!",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      null
+    ]
+  },
+  "hash": "9190af961b0ea8cbcec8a9fce43e606e63d9a81b9eaa9e3c907009f76577833a"
+}

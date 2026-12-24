@@ -31,6 +31,7 @@ pub(crate) async fn save_clues(
     let id_of = |end: &End| match end {
         End::Here(id) => ids.get(id).copied(),
         End::Other(id) => Some(*id),
+        End::At(_) => None,
     };
     let rows: Vec<(uuid::Uuid, uuid::Uuid, Value)> = clues
         .iter()

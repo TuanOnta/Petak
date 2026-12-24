@@ -272,7 +272,10 @@ expression: snapshot
       "externalId": "gateway.networking.k8s.io/Gateway/gateways/edge",
       "type": "gateway",
       "name": "edge",
-      "namespace": "gateways"
+      "namespace": "gateways",
+      "details": {
+        "addresses": "203.0.113.9"
+      }
     },
     {
       "externalId": "gateway.networking.k8s.io/HTTPRoute/payments/pay-route",
@@ -493,6 +496,19 @@ expression: snapshot
         "here": "gateway.networking.k8s.io/Gateway/gateways/edge"
       },
       "to": {
+        "here": "core/LoadBalancer/payments/web-public"
+      },
+      "kind": "uses",
+      "evidence": {
+        "found_in": "Same address",
+        "object": "203.0.113.9"
+      }
+    },
+    {
+      "from": {
+        "here": "gateway.networking.k8s.io/Gateway/gateways/edge"
+      },
+      "to": {
         "here": "gateway.networking.k8s.io/HTTPRoute/payments/pay-route"
       },
       "kind": "calls",
@@ -513,6 +529,19 @@ expression: snapshot
         "over": "HTTP 80",
         "found_in": "HTTPRoute",
         "object": "payments/pay-route"
+      }
+    },
+    {
+      "from": {
+        "here": "networking.k8s.io/Ingress/payments/ing-checkout"
+      },
+      "to": {
+        "here": "core/LoadBalancer/payments/web-public"
+      },
+      "kind": "uses",
+      "evidence": {
+        "found_in": "Same address",
+        "object": "LB.example"
       }
     },
     {
@@ -541,6 +570,33 @@ expression: snapshot
         "over": "HTTP",
         "found_in": "Ingress rule",
         "object": "payments/ing-checkout"
+      }
+    },
+    {
+      "from": {
+        "here": "core/Service/payments/card-network"
+      },
+      "to": {
+        "at": "api.cards.example"
+      },
+      "kind": "calls",
+      "evidence": {
+        "found_in": "Address of the Service",
+        "object": "api.cards.example"
+      }
+    },
+    {
+      "from": {
+        "here": "core/Service/payments/selects-nothing"
+      },
+      "to": {
+        "at": "10.9.8.7"
+      },
+      "kind": "calls",
+      "evidence": {
+        "over": "TCP 5432",
+        "found_in": "Address of the Service",
+        "object": "10.9.8.7"
       }
     }
   ],

@@ -5,6 +5,7 @@ use std::collections::HashMap;
 use crate::{
     graph::{Graph, Ix, TeamIx},
     text,
+    types::EdgeKind,
 };
 
 /// Longer names are only searched in pieces of up to this many words.
@@ -76,10 +77,14 @@ impl<'g> Suggester<'g> {
             return None;
         }
         let names: Vec<&str> = callers.iter().map(|caller| self.name(*caller)).collect();
+        // Nobody calls a volume, or the load balancer in front of an Ingress.
+        let is_called =
+            self.graph.needed_by(asset).any(|link| link.edges.iter().any(|edge| edge.kind == EdgeKind::Calls));
+        let (one_does, several_do) = if is_called { ("calls", "call") } else { ("uses", "use") };
         let reason = match names.as_slice() {
-            [one] => format!("Only {one} calls it"),
-            [one, two] => format!("Only {one} and {two} call it"),
-            _ => format!("Everything that calls it belongs to {}", self.graph.team(team)?.name),
+            [one] => format!("Only {one} {one_does} it"),
+            [one, two] => format!("Only {one} and {two} {several_do} it"),
+            _ => format!("Everything that {one_does} it belongs to {}", self.graph.team(team)?.name),
         };
         Some(Suggestion { team, reason })
     }
