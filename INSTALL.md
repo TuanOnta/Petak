@@ -65,7 +65,8 @@ The collector can only get, list, and watch. It never asks for Secrets, and it d
 arguments, annotations, or the contents of ConfigMaps. Look at the ClusterRole in the file to check that.
 
 Connect every cluster as a source of its own. Two clusters often run the same applications in the same namespaces. petak
-then says which one it is, as in "payment (Staging)", and never mixes them. You can rename a source later.
+then says which one it is, as in "payment (Staging)", and never mixes them. The menu can show only one of them. You can
+rename a source later.
 
 If your petak uses a certificate from a private authority, mount that certificate into the collector, and point
 `SSL_CERT_FILE` to it.
