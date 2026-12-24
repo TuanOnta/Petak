@@ -849,6 +849,13 @@ async fn an_application_in_a_cluster_is_found_as_one_thing() {
     assert_eq!(names(&impact["teams"][0]["groups"], "/name"), ["payment"]);
     let service = server.get(&admin, "/api/search?q=svc/payment").await.ok();
     assert_eq!(service["items"][0]["group"]["type"], "kubernetes-service");
+    // It also has one owner, or none.
+    let unowned = server.get(&admin, "/api/unowned?q=ingress").await.ok();
+    assert_eq!((&unowned["total"], &unowned["items"][0]["group"]["id"]), (&json!(1), &deployment));
+    let mut with = names(&unowned["items"][0]["with"], "/type");
+    with.sort_unstable();
+    assert_eq!(with, ["ingress", "kubernetes-service"]);
+    assert_eq!((&unowned["assets"], &unowned["items"][0]["holdsAssets"]), (&json!(3), &json!(2)));
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -903,6 +910,32 @@ async fn two_clusters_with_the_same_names_are_told_apart() {
         .collect();
     let there = |name: &str| (name.to_owned(), "Staging".to_owned());
     assert_eq!(seen, [there("cart"), there("payment"), there("payment")]);
+
+    // Somebody looks at only one of them.
+    let ids = names(&server.get(&admin, "/api/sources").await.ok()["items"], "/id");
+    let only = |id: &str| admin.with_cookie(&format!("petak_only={id}"));
+    let (whole, one) = (server.get(&admin, "/api/city").await.ok(), server.get(&only(&ids[1]), "/api/city").await.ok());
+    assert_eq!((&whole["assets"], &one["assets"]), (&json!(6), &json!(3)));
+    let found = server.get(&only(&ids[1]), "/api/search?q=payment").await.ok();
+    assert_eq!((&found["items"][0]["group"]["within"], found["only"] == json!(staging)), (&Value::Null, true));
+    assert_eq!(server.get(&only(&ids[1]), "/api/unowned").await.ok()["total"], 2);
+    // A link that leads to the other one says so, and so does the page of one of its pods.
+    let elsewhere = only(&ids[0]);
+    let path = format!("/api/unowned/view?asset={staging}");
+    server.get(&elsewhere, &path).await.fails(StatusCode::CONFLICT, "other_cluster");
+    server.get(&elsewhere, &format!("/api/assets/{staging}")).await.fails(StatusCode::CONFLICT, "other_cluster");
+    server.get(&elsewhere, &format!("/api/impact?assets={staging}")).await.fails(StatusCode::CONFLICT, "other_cluster");
+    let pods = server.get(&admin, &format!("/api/assets/{staging}/members")).await.ok();
+    let pod = format!("/api/assets/{}", pods["items"][0]["id"].as_str().unwrap());
+    server.get(&elsewhere, &pod).await.fails(StatusCode::CONFLICT, "other_cluster");
+    assert_eq!(server.get(&only(&ids[1]), &pod).await.ok()["group"]["id"], json!(staging));
+    // An alert about another cluster still leads there.
+    let found = server.get(&elsewhere, &format!("/api/search?q={alert}")).await.ok();
+    assert_eq!(found["only"], json!(staging));
+    // A cluster that is gone, or nonsense, hides nothing.
+    for wrong in ["", "x", "00000000-0000-0000-0000-000000000000"] {
+        assert_eq!(server.get(&only(wrong), "/api/city").await.ok()["assets"], 6);
+    }
 
     // Another name is known everywhere at once, and what a rule says about the source goes on.
     let team = server.post(&admin, "/api/teams", json!({ "name": "Tests" })).await.ok()["id"].clone();

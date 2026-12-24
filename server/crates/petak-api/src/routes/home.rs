@@ -12,7 +12,7 @@ use time::{Duration, OffsetDateTime};
 use utoipa::ToSchema;
 
 use crate::{
-    app::{App, now},
+    app::{App, Seen, now},
     auth::Viewer,
     dto::{GroupRef, ViewRef, group_ref, view_ref},
     error::Answer,
@@ -64,8 +64,8 @@ pub struct HomePage {
 
 /// What to look at first, and what changed recently
 #[utoipa::path(get, path = "/api/home", tag = "Map", responses((status = 200, body = HomePage)))]
-pub async fn home(_: Viewer, State(app): State<App>) -> Answer<HomePage> {
-    let copy = app.copy();
+pub async fn home(_: Viewer, State(app): State<App>, seen: Seen) -> Answer<HomePage> {
+    let copy = seen.copy;
     let graph = &copy.graph;
     let mut walker = Walker::new(graph);
     let live = || graph.groups().filter(|(_, group)| !group.is_missing());

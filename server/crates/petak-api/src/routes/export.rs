@@ -23,14 +23,14 @@ use time::{OffsetDateTime, format_description::well_known::Rfc3339};
 use utoipa::IntoParams;
 
 use crate::{
-    app::{App, Copy, now},
+    app::{App, Copy, Seen, now},
     auth::Viewer,
     dto::{NO_OWNER, chosen_team},
     error::{ApiError, ErrorBody},
     routes::{
         assets::{gone, whole},
         weak::reason,
-        what_if::starts,
+        what_if::{named, starts},
     },
 };
 
@@ -221,11 +221,12 @@ async fn members(app: &App, copy: &Copy, asset: AssetId, words: Vec<String>) -> 
 pub async fn export(
     Viewer(person): Viewer,
     State(app): State<App>,
+    seen: Seen,
     list: Result<Path<List>, PathRejection>,
     query: Result<Query<ExportQuery>, QueryRejection>,
 ) -> Result<Response, ApiError> {
     let (Path(list), Query(query)) = (list?, query?);
-    let copy = app.copy();
+    let copy = seen.with(&named(&query.assets))?;
     let graph = &copy.graph;
     let words = text::search_words(&query.q);
     let team = chosen_team(graph, query.team.as_deref())?;

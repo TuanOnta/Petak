@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
 use crate::{
-    app::{App, now},
+    app::{App, Seen, now},
     auth::{Admin, Viewer},
     dto::{GroupRef, ListQuery, Page, checked_link, cleaned, group_ref, page, page_size},
     error::{Answer, ApiError, ErrorBody},
@@ -83,8 +83,8 @@ fn error(error: petak_store::StoreError) -> ApiError {
 
 /// Every team, with how much it owns
 #[utoipa::path(get, path = "/api/teams", tag = "Teams", responses((status = 200, body = TeamList)))]
-pub async fn list(_: Viewer, State(app): State<App>) -> Answer<TeamList> {
-    let copy = app.copy();
+pub async fn list(_: Viewer, seen: Seen) -> Answer<TeamList> {
+    let copy = seen.copy;
     let sizes = team_sizes(&copy.graph);
     let items = copy
         .graph
@@ -155,12 +155,12 @@ pub async fn remove(
     responses((status = 200, body = Page<GroupItem>), (status = 404, body = ErrorBody)))]
 pub async fn groups(
     _: Viewer,
-    State(app): State<App>,
+    seen: Seen,
     id: Result<Path<TeamId>, PathRejection>,
     query: Result<Query<ListQuery>, QueryRejection>,
 ) -> Answer<Page<GroupItem>> {
     let (Path(id), Query(query)) = (id?, query?);
-    let copy = app.copy();
+    let copy = seen.copy;
     let graph = &copy.graph;
     let team = graph
         .find_team(id)

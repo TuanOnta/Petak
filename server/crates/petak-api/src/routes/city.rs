@@ -1,6 +1,6 @@
 //! All teams on one map.
 
-use axum::{Json, extract::State};
+use axum::Json;
 use petak_core::{
     city::{District, Place},
     graph::Graph,
@@ -12,7 +12,7 @@ use time::OffsetDateTime;
 use utoipa::ToSchema;
 
 use crate::{
-    app::App,
+    app::Seen,
     auth::Viewer,
     dto::{FlowRef, NO_OWNER, TeamRef, flow_ref, team_ref},
     error::Answer,
@@ -151,7 +151,7 @@ pub fn map(graph: &Graph, pulse: Pulse) -> CityMap {
 
 /// The city: every team, what it runs, and who depends on whom
 #[utoipa::path(get, path = "/api/city", tag = "Map", responses((status = 200, body = CityMap)))]
-pub async fn city(_: Viewer, State(app): State<App>) -> Answer<CityMap> {
-    let copy = app.copy();
+pub async fn city(_: Viewer, seen: Seen) -> Answer<CityMap> {
+    let copy = seen.copy;
     Ok(Json(map(&copy.graph, copy.pulse)))
 }

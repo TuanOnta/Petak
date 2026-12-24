@@ -22,7 +22,7 @@ use time::OffsetDateTime;
 use utoipa::{IntoParams, ToSchema};
 
 use crate::{
-    app::App,
+    app::{App, Seen},
     auth::Viewer,
     dto::{FlowRef, GroupRef, flow_ref, group_ref, group_refs},
     error::{Answer, ApiError, ErrorBody},
@@ -102,10 +102,11 @@ fn name(graph: &Graph, ix: Ix) -> Option<GroupName> {
 pub async fn find(
     _: Viewer,
     State(app): State<App>,
+    seen: Seen,
     query: Result<Query<RouteQuery>, QueryRejection>,
 ) -> Answer<FoundRoutes> {
     let Query(query) = query?;
-    let copy = app.copy();
+    let copy = seen.with(&[query.from, query.to])?;
     let (from, to) = (copy.find(query.from).ok_or_else(gone)?, copy.find(query.to).ok_or_else(gone)?);
     // A walk through a dense graph keeps a processor busy, so it runs next to the other requests.
     let work = copy.clone();
@@ -234,13 +235,9 @@ pub struct Targets {
 /// What a person can choose for the other end of a route
 #[utoipa::path(get, path = "/api/routes/targets", tag = "Routes", params(TargetQuery),
     responses((status = 200, body = Targets), (status = 404, body = ErrorBody), (status = 422, body = ErrorBody)))]
-pub async fn targets(
-    _: Viewer,
-    State(app): State<App>,
-    query: Result<Query<TargetQuery>, QueryRejection>,
-) -> Answer<Targets> {
+pub async fn targets(_: Viewer, seen: Seen, query: Result<Query<TargetQuery>, QueryRejection>) -> Answer<Targets> {
     let Query(query) = query?;
-    let copy = app.copy();
+    let copy = seen.copy;
     let graph = &copy.graph;
     let asked = cleaned(&query.q);
     let words = text::search_words(&asked);
