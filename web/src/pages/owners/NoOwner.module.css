@@ -29,6 +29,7 @@
 
 .area tbody .row > * {
   height: 84px;
+  text-wrap: balance;
 }
 
 .asset {

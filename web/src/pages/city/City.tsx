@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { getRouteApi, Link, useNavigate } from '@tanstack/react-router';
-import { useMemo } from 'react';
+import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import type { Schemas } from '../../api/client';
 import { queries } from '../../api/queries';
 import { flowColour } from '../../city/palette';
@@ -10,10 +10,11 @@ import { Icon } from '../../ui/Icon';
 import { Empty, Failure, Loading, ui, useTitle } from '../../ui/parts';
 import { and, count, few, number, spelled } from '../../ui/words';
 import { Panel } from '../shared/Finder';
+import { isReachable, Reach } from '../shared/Reach';
 import { AsMapOrList, SceneStage } from '../shared/Stage';
 import stage from '../shared/Stage.module.css';
 import styles from './City.module.css';
-import { cityLabels, cityScene } from './CityMap';
+import { cityLabels, cityScene, neighbours } from './CityMap';
 
 const route = getRouteApi('/shell/city');
 
@@ -56,8 +57,15 @@ export const Legend = ({ flows }: { flows: readonly Schemas['FlowRef'][] }) => (
   </div>
 );
 
+/** The city builds itself once. After that, people come here to look something up. */
+let built = false;
+
 export const City = () => {
   useTitle('City');
+  const [rises] = useState(!built);
+  useEffect(() => {
+    built = true;
+  }, []);
   const { team: selected, as } = route.useSearch();
   const navigate = useNavigate();
   const city = useQuery(queries.city());
@@ -73,7 +81,8 @@ export const City = () => {
   return (
     <>
       <Panel>
-        {city.data && (chosen ? <Selected city={city.data} district={chosen} /> : <Overview city={city.data} />)}
+        {city.data &&
+          (chosen ? <Selected key={chosen.id} city={city.data} district={chosen} /> : <Overview city={city.data} />)}
         {city.data && city.data.districts.length > 0 && <Legend flows={city.data.flows} />}
       </Panel>
       <main className={stage.area}>
@@ -104,7 +113,16 @@ export const City = () => {
             ) : (
               scene &&
               labels && (
-                <SceneStage scene={scene} labels={labels} title="All teams" onPick={select} onPickGround={select} />
+                <SceneStage
+                  scene={scene}
+                  labels={labels}
+                  title="All teams"
+                  depth={1}
+                  rise={rises}
+                  caption={`${count(city.data.assets, 'asset')} in ${count(city.data.teams, 'team')}`}
+                  onPick={select}
+                  onPickGround={select}
+                />
               )
             )}
           </>
@@ -124,20 +142,34 @@ const Overview = ({ city }: { city: CityData }) => (
       Each district is a team. Buildings show what kinds of assets it runs, and lines show who depends on whom. Click a
       team to start.
     </p>
+    {city.lines.length === 0 && city.unknownCalls > 0 ? (
+      <>
+        <p className={ui.lead}>
+          There are no lines yet, because no source can see which application calls which. Say it once, and petak
+          remembers.
+        </p>
+        <Link to="/calls" className={`${ui.main} ${styles.open}`}>
+          Say what they call
+        </Link>
+      </>
+    ) : (
+      <Link to="/what-if" className={`${ui.quiet} ${styles.open}`}>
+        Plan a maintenance
+      </Link>
+    )}
   </div>
 );
 
 const Selected = ({ city, district }: { city: CityData; district: Schemas['CityDistrict'] }) => {
   const names = (ids: readonly string[]) =>
     [...new Set(ids)].flatMap((id) => city.districts.find((one) => one.id === id)?.name ?? []);
-  const usedBy = names(city.lines.filter((line) => line.to === district.id).map((line) => line.from));
-  const needs = names(city.lines.filter((line) => line.from === district.id).map((line) => line.to));
+  const { usedBy, needs } = neighbours(city.lines, district.id);
   const flows = city.flows.filter((flow) =>
     city.lines.some((line) => line.flowId === flow.id && (line.from === district.id || line.to === district.id)),
   );
   const nobody = district.kind === 'nobody';
   return (
-    <div aria-live="polite" className={styles.words}>
+    <div aria-live="polite" className={`${styles.words} ${styles.fresh}`}>
       <Link to="/city" className={ui.back}>
         <Icon name="back" />
         All teams
@@ -153,14 +185,14 @@ const Selected = ({ city, district }: { city: CityData; district: Schemas['CityD
       <Link to="/teams/$team" params={{ team: nobody ? NOBODY : district.id }} className={`${ui.main} ${styles.open}`}>
         Open {district.name}
       </Link>
-      {usedBy.length > 0 && <Fact head="Used by" text={few(usedBy, 4)} />}
-      {needs.length > 0 && <Fact head="Relies on" text={few(needs, 4)} />}
-      {district.team?.channel && <Fact head="Reach them at" text={district.team.channel} />}
+      {usedBy.length > 0 && <Fact head="Used by" text={few(names(usedBy), 4)} />}
+      {needs.length > 0 && <Fact head="Relies on" text={few(names(needs), 4)} />}
+      {isReachable(district.team) && <Fact head="Reach them at" text={<Reach team={district.team} />} />}
     </div>
   );
 };
 
-export const Fact = ({ head, text, tone }: { head: string; text: string; tone?: 'yellow' }) => (
+export const Fact = ({ head, text, tone }: { head: string; text: ReactNode; tone?: 'yellow' }) => (
   <div>
     <h2 className={styles.fact} data-tone={tone}>
       {head}

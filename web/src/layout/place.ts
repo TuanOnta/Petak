@@ -441,6 +441,26 @@ const tight = (values: Int32Array): number[] => {
   return Array.from(values, (value) => place.get(value) ?? 0);
 };
 
+/** Buildings without a line can stand anywhere. So that people find them, they stand in the order of their names. */
+const sortLonely = (input: LayoutInput, lines: readonly number[], columns: number[], rows: number[]) => {
+  const connected = new Set(lines);
+  const homes = new Map<string, number[]>();
+  input.buildings.forEach(({ district }, node) => {
+    if (connected.has(node)) return;
+    const others = homes.get(district);
+    if (others) others.push(node);
+    else homes.set(district, [node]);
+  });
+  for (const lonely of homes.values()) {
+    const cells = lonely.map((node) => ({ column: columns[node] ?? 0, row: rows[node] ?? 0 }));
+    cells.sort((a, b) => a.row - b.row || a.column - b.column);
+    lonely.forEach((node, i) => {
+      columns[node] = cells[i]?.column ?? 0;
+      rows[node] = cells[i]?.row ?? 0;
+    });
+  }
+};
+
 export const place = (input: LayoutInput): Placement => {
   const index = new Map(input.buildings.map((building, i) => [building.id, i]));
   const known = input.lines.map((line) => [index.get(line.from), index.get(line.to)] as const);
@@ -472,6 +492,7 @@ export const place = (input: LayoutInput): Placement => {
   }
   const columns = tight(best?.search.column ?? new Int32Array());
   const rows = tight(best?.search.row ?? new Int32Array());
+  sortLonely(input, [...from, ...to], columns, rows);
   return {
     cells: new Map(input.buildings.map((building, i) => [building.id, { column: columns[i] ?? 0, row: rows[i] ?? 0 }])),
     backwards: at.map((i) => i >= 0 && back[i] === true),

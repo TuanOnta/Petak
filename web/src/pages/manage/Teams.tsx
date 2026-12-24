@@ -5,6 +5,7 @@ import { answer, api, type Schemas } from '../../api/client';
 import { queries, refreshMap } from '../../api/queries';
 import { Empty, Failure, Loading, Mistake, ui, useTitle } from '../../ui/parts';
 import { count, number } from '../../ui/words';
+import { isReachable, Reach } from '../shared/Reach';
 import { useCan } from '../shared/session';
 import { Head, Sure } from './Manage';
 import styles from './Manage.module.css';
@@ -13,6 +14,7 @@ type Team = Schemas['TeamItem'];
 interface Fields {
   readonly name: string;
   readonly channel: string;
+  readonly link: string;
 }
 
 export const ManageTeams = () => {
@@ -22,7 +24,7 @@ export const ManageTeams = () => {
   const [editing, setEditing] = useState<string>();
   const save = useMutation({
     mutationFn: ({ id, fields }: { id: string | undefined; fields: Fields }) => {
-      const body = { name: fields.name, channel: fields.channel.trim() || null };
+      const body = { name: fields.name, channel: fields.channel.trim() || null, link: fields.link.trim() || null };
       return id
         ? answer(api.PATCH('/api/teams/{id}', { params: { path: { id } }, body }))
         : answer(api.POST('/api/teams', { body }));
@@ -58,7 +60,7 @@ export const ManageTeams = () => {
       <Mistake error={remove.error} />
       {editing === 'new' && (
         <Form
-          fields={{ name: '', channel: '' }}
+          fields={{ name: '', channel: '', link: '' }}
           busy={save.isPending}
           error={save.error}
           onSave={(fields) => save.mutate({ id: undefined, fields })}
@@ -86,7 +88,7 @@ export const ManageTeams = () => {
                 <tr key={team.id}>
                   <td colSpan={4}>
                     <Form
-                      fields={{ name: team.name, channel: team.channel ?? '' }}
+                      fields={{ name: team.name, channel: team.channel ?? '', link: team.link ?? '' }}
                       busy={save.isPending}
                       error={save.error}
                       onSave={(fields) => save.mutate({ id: team.id, fields })}
@@ -101,7 +103,7 @@ export const ManageTeams = () => {
                       {team.name}
                     </Link>
                   </th>
-                  <td className={ui.muted}>{team.channel ?? 'Unknown'}</td>
+                  <td className={ui.muted}>{isReachable(team) ? <Reach team={team} /> : 'Unknown'}</td>
                   <td>{number(team.assets)}</td>
                   {admin && (
                     <td>
@@ -144,12 +146,13 @@ const Form = ({
 }) => {
   const [name, setName] = useState(fields.name);
   const [channel, setChannel] = useState(fields.channel);
+  const [link, setLink] = useState(fields.link);
   return (
     <form
       className={styles.form}
       onSubmit={(event: FormEvent) => {
         event.preventDefault();
-        onSave({ name, channel });
+        onSave({ name, channel, link });
       }}
     >
       <label className={ui.field}>
@@ -163,6 +166,16 @@ const Form = ({
           placeholder="#team-payment"
           value={channel}
           onChange={(event) => setChannel(event.target.value)}
+        />
+      </label>
+      <label className={ui.field}>
+        Where a click on that leads
+        <input
+          type="url"
+          maxLength={2000}
+          placeholder="Their chat, or the page that says who is on call"
+          value={link}
+          onChange={(event) => setLink(event.target.value)}
         />
       </label>
       <div className={styles.actions} style={{ margin: 0, gap: 10 }}>

@@ -155,6 +155,8 @@ export const Picker = (props: Props) => {
                 aria-selected={i === place}
                 tabIndex={-1}
                 className={ui.row}
+                // The option disappears once it is picked. The focus stays in the field, for the next one.
+                onMouseDown={(event) => event.preventDefault()}
                 onClick={() => onPick(option)}
               >
                 {option.icon && (

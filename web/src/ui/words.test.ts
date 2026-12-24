@@ -1,5 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { ago, and, count, few, inside, number, since, spelled, when } from './words';
+import {
+  ago,
+  and,
+  count,
+  few,
+  fullName,
+  inside,
+  kind,
+  kindAndOwner,
+  number,
+  since,
+  span,
+  spelled,
+  when,
+} from './words';
 
 const now = new Date(2026, 11, 24, 12, 0);
 const earlier = (minutes: number) => new Date(now.getTime() - minutes * 60_000).toISOString();
@@ -25,6 +39,8 @@ describe('words', () => {
     expect(ago(earlier(4), now)).toBe('4 min ago');
     expect(ago(earlier(61), now)).toBe('1 hour ago');
     expect(ago(earlier(3 * 24 * 60), now)).toBe('3 days ago');
+    expect(span(earlier(45), now)).toBe('45 min');
+    expect(span(earlier(2 * 24 * 60), now)).toBe('2 days');
   });
 
   it('lists names', () => {
@@ -33,6 +49,21 @@ describe('words', () => {
     expect(few(['a', 'b'], 2, 500)).toBe('a, b, and 498 more');
     expect(and(['a', 'b', 'c'])).toBe('a, b and c');
     expect(and(['a'])).toBe('a');
+  });
+
+  it('says where something is when others have the same name', () => {
+    const asset = { name: 'payment', typeName: 'Deployment', team: { name: 'Payment' } };
+    expect([fullName(asset), kind(asset), kindAndOwner(asset)]).toEqual([
+      'payment',
+      'Deployment',
+      'Deployment, Payment',
+    ]);
+    const other = { ...asset, within: 'Staging', team: null };
+    expect([fullName(other), kind(other), kindAndOwner(other)]).toEqual([
+      'payment (Staging)',
+      'Deployment in Staging',
+      'Deployment in Staging, No owner',
+    ]);
   });
 
   it('puts type names into sentences', () => {

@@ -5,6 +5,8 @@ import type { Point } from '../city/iso';
 export interface InputBuilding {
   readonly id: string;
   readonly district: string;
+  /** It decides the order, so that the same company gives the same map everywhere. IDs are different in every database. */
+  readonly name?: string;
 }
 
 export interface InputLine {

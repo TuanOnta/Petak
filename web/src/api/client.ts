@@ -36,17 +36,28 @@ interface Reply<T> {
   readonly response: Response;
 }
 
-/** The data of an answer, or a `Problem` that says what went wrong and what to do. */
-export const answer = async <T>(request: Promise<Reply<T>>): Promise<T> => {
-  let reply: Reply<T>;
+const reach = async <T>(request: Promise<Reply<T>>): Promise<Reply<T>> => {
   try {
-    reply = await request;
+    return await request;
   } catch (error) {
     if (error instanceof DOMException && error.name === 'AbortError') throw error;
     throw new Problem(0, 'offline', 'petak cannot be reached. Check your connection and try again.');
   }
+};
+
+/** The data of an answer, or a `Problem` that says what went wrong and what to do. */
+export const answer = async <T>(request: Promise<Reply<T>>): Promise<T> => {
+  const reply = await reach(request);
   if (!reply.response.ok) throw problem(reply.response.status, reply.error);
   return reply.data as T;
+};
+
+/** An answer in words, as a bot gets it. "There is no such asset" is one too. */
+export const words = async (request: Promise<Reply<string>>): Promise<string> => {
+  const reply = await reach(request);
+  if (reply.response.status === 404 && typeof reply.error === 'string') return reply.error;
+  if (!reply.response.ok) throw problem(reply.response.status, reply.error);
+  return reply.data ?? '';
 };
 
 /** Sends a file as it is. */

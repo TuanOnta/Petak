@@ -9,8 +9,9 @@ import { typeIcon } from '../../icons';
 import { Icon } from '../../ui/Icon';
 import { type Option, Picker } from '../../ui/Picker';
 import { Failure, Loading, Mistake, ui, useSettled } from '../../ui/parts';
-import { count, day, inside } from '../../ui/words';
+import { count, day, few, inside, kindAndOwner, number } from '../../ui/words';
 import { OwnerPicker } from '../shared/OwnerPicker';
+import { isReachable, Reach } from '../shared/Reach';
 import { useCan } from '../shared/session';
 import styles from './About.module.css';
 import { useConnect, useDisconnect, useSetOwner } from './actions';
@@ -57,6 +58,12 @@ const Facts = ({ asset }: { asset: Asset }) => {
             <dd>{asset.namespace}</dd>
           </>
         )}
+        {asset.addresses.length > 0 && (
+          <>
+            <dt>Reached at</dt>
+            <dd>{few(asset.addresses, 6)}</dd>
+          </>
+        )}
         <dt>Source</dt>
         <dd>{asset.source.name}</dd>
         <dt>First seen</dt>
@@ -79,12 +86,19 @@ const Facts = ({ asset }: { asset: Asset }) => {
         title="It needs"
         empty={asset.callsUnknown ? undefined : 'Nothing we know of'}
         connections={asset.needs}
+        total={asset.needsTotal}
         editor={editor}
       />
       {asset.callsUnknown && (
         <p className={ui.lead}>We cannot see what this calls yet.{editor && ' Add a connection.'}</p>
       )}
-      <Connections title="Needed by" empty="Nothing we know of" connections={asset.neededBy} editor={editor} />
+      <Connections
+        title="Needed by"
+        empty="Nothing we know of"
+        connections={asset.neededBy}
+        total={asset.neededByTotal}
+        editor={editor}
+      />
       {editor &&
         !asset.missingSince &&
         (connecting ? (
@@ -109,7 +123,11 @@ const OwnerFact = ({ asset, editor }: { asset: Asset; editor: boolean }) => {
       <p className={styles.owner}>
         <span className={ui.grow}>
           {team ? team.name : 'No owner'}
-          {team?.channel && `, ${team.channel}`}
+          {isReachable(team) && (
+            <>
+              , <Reach team={team} />
+            </>
+          )}
           <span className={ui.sub}>{text}</span>
         </span>
         {editor && !choosing && (
@@ -142,11 +160,14 @@ const Connections = ({
   title,
   empty,
   connections,
+  total,
   editor,
 }: {
   title: string;
   empty: string | undefined;
   connections: Asset['needs'];
+  /** There can be more than the server sends. */
+  total: number;
   editor: boolean;
 }) => {
   const disconnect = useDisconnect();
@@ -189,8 +210,11 @@ const Connections = ({
       </ul>
       {connections.length > shown.length && (
         <button type="button" className={ui.text} onClick={() => setAll(true)}>
-          Show all {connections.length}
+          Show {connections.length < total ? `${connections.length} of ${number(total)}` : `all ${total}`}
         </button>
+      )}
+      {all && connections.length < total && (
+        <p className={ui.sub}>and {number(total - connections.length)} more, which are too many to list here</p>
       )}
       <Mistake error={disconnect.error} />
     </section>
@@ -218,7 +242,7 @@ const Connect = ({ asset, onDone }: { asset: Asset; onDone: () => void }) => {
     .map(({ asset: one }) => ({
       id: one.id,
       name: one.name,
-      sub: `${one.typeName}, ${one.team?.name ?? 'No owner'}`,
+      sub: kindAndOwner(one),
       icon: typeIcon(one.type).path,
     }));
   const submit = (event: FormEvent) => {

@@ -3,11 +3,11 @@
 import { useQuery } from '@tanstack/react-query';
 import { getRouteApi, useNavigate } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
-import type { Schemas } from '../../api/client';
 import { queries } from '../../api/queries';
 import { Icon } from '../../ui/Icon';
 import { Empty, Failure, Loading, Mistake, ui, useSettled, useTitle } from '../../ui/parts';
 import { number } from '../../ui/words';
+import { LOOKS, type Look, looking, lookOf } from '../setup/looks';
 import { asInput, type RuleInput, usePreview, useSaveRules } from '../setup/TeamSetup';
 import { useCan } from '../shared/session';
 import { Head } from './Manage';
@@ -15,14 +15,13 @@ import styles from './Manage.module.css';
 
 const route = getRouteApi('/shell/manage/rules');
 
-type Field = Schemas['RuleField'];
-
-const FIELDS: readonly (readonly [Field, string, string])[] = [
-  ['namespace', 'Namespace', 'payment-*'],
-  ['label', 'Label', 'payment'],
-  ['name', 'Name', 'legacy-*'],
-  ['type', 'Type', 'kubernetes-node'],
-  ['source', 'Source', 'Production cluster'],
+const EXAMPLES: readonly (readonly [Look, string])[] = [
+  ['namespace', 'payment-*'],
+  ['place', 'payment'],
+  ['label', 'payment'],
+  ['name', 'legacy-*'],
+  ['type', 'kubernetes-node'],
+  ['source', 'Production cluster'],
 ];
 
 interface Row {
@@ -41,7 +40,9 @@ const split = (text: string): string[] =>
     .map((one) => one.trim())
     .filter(Boolean);
 const complete = ({ rule }: Row): boolean =>
-  rule.patterns.length > 0 && rule.teamName.trim() !== '' && (rule.field !== 'label' || Boolean(rule.labelKey?.trim()));
+  rule.patterns.length > 0 &&
+  rule.teamName.trim() !== '' &&
+  (rule.field !== 'label' || lookOf(rule).label.trim() !== '');
 
 export const Rules = () => {
   useTitle('Team rules');
@@ -190,15 +191,15 @@ export const Rules = () => {
                       <select
                         className={styles.input}
                         aria-label={`What rule ${place + 1} looks at`}
-                        value={rule.field}
+                        value={lookOf(rule).look}
                         onChange={(event) => {
-                          const field = FIELDS.find(([id]) => id === event.target.value)?.[0] ?? 'namespace';
-                          change(key, { field, labelKey: field === 'label' ? (rule.labelKey ?? '') : null });
+                          const look = EXAMPLES.find(([id]) => id === event.target.value)?.[0] ?? 'namespace';
+                          change(key, looking(look, lookOf(rule).label));
                         }}
                       >
-                        {FIELDS.map(([id, name]) => (
+                        {EXAMPLES.map(([id]) => (
                           <option key={id} value={id}>
-                            {name}
+                            {LOOKS[id]}
                           </option>
                         ))}
                       </select>
@@ -208,13 +209,13 @@ export const Rules = () => {
                           style={{ marginTop: 6 }}
                           aria-label={`The label of rule ${place + 1}`}
                           placeholder="team"
-                          value={rule.labelKey ?? ''}
-                          onChange={(event) => change(key, { labelKey: event.target.value })}
+                          value={lookOf(rule).label}
+                          onChange={(event) => change(key, looking(lookOf(rule).look, event.target.value))}
                         />
                       )}
                     </>
                   ) : (
-                    `${FIELDS.find(([id]) => id === rule.field)?.[1]}${rule.labelKey ? ` ${rule.labelKey}` : ''}`
+                    `${LOOKS[lookOf(rule).look]} ${lookOf(rule).label}`
                   )}
                 </td>
                 <td>
@@ -222,7 +223,7 @@ export const Rules = () => {
                     <input
                       className={`${styles.input} ${styles.mono}`}
                       aria-label={`Values of rule ${place + 1}, separated by commas. A star matches anything`}
-                      placeholder={FIELDS.find(([id]) => id === rule.field)?.[2]}
+                      placeholder={EXAMPLES.find(([id]) => id === lookOf(rule).look)?.[1]}
                       value={text}
                       onChange={(event) => change(key, { patterns: split(event.target.value) }, event.target.value)}
                     />

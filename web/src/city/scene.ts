@@ -26,6 +26,14 @@ export interface LineItem {
   readonly opacity?: number;
   /** Dashes move along it. */
   readonly running?: boolean;
+  /** They move from its end to its start, because a failure travels from what fails to whoever calls it. */
+  readonly against?: boolean;
+  /** When it lights up: after so many steps. */
+  readonly step?: number | undefined;
+  /** The buildings or districts at both ends. */
+  readonly ends?: readonly [string, string];
+  /** Both ends call each other, so it has no direction. */
+  readonly both?: boolean;
 }
 
 export interface BuildingItem {
@@ -38,6 +46,11 @@ export interface BuildingItem {
   readonly tone: Tone;
   /** The icon for its type, as the `d` of a path. */
   readonly icon: string;
+  /** When its colour changes from `was` to `tone`: after so many steps. */
+  readonly step?: number | undefined;
+  readonly was?: Tone | undefined;
+  /** It hops once, after so many others. */
+  readonly hop?: number | undefined;
 }
 
 /** A label on a roof. It moves out of the way of other labels. */
@@ -45,6 +58,7 @@ export interface RoofLabel {
   readonly building: string;
   readonly name: string;
   readonly short?: string | undefined;
+  readonly place?: string | undefined;
   readonly count: string;
 }
 
@@ -94,17 +108,44 @@ export interface Scene {
     readonly width: number;
     readonly opacity: number;
     readonly running: boolean;
+    readonly against: boolean;
+    readonly step: number | undefined;
+    readonly ends: readonly [string, string] | undefined;
+    readonly both: boolean;
   }[];
   readonly buildings: readonly {
     readonly id: string;
     readonly parts: readonly Part[];
-    readonly icon: { readonly d: string; readonly transform: string; readonly ink: string } | null;
+    readonly icon: {
+      readonly d: string;
+      readonly transform: string;
+      readonly ink: string;
+      readonly was: string | undefined;
+    } | null;
+    readonly step: number | undefined;
+    readonly hop: number | undefined;
   }[];
   readonly labels: readonly Label[];
   readonly style: LabelStyle;
+  /** How long one step takes, in milliseconds. */
+  readonly beat: number;
 }
 
 const PAD = 14;
+/** One step is at most this long, and all of them together must not keep anyone waiting. */
+const LONGEST_BEAT = 80;
+const ALL_BEATS = 420;
+
+/** The parts of a building, each with the colours it would have in another tone. */
+const withPast = (item: BuildingItem, parts: readonly Part[]): readonly Part[] => {
+  const { was, step, shape, x, y, size, height } = item;
+  if (!was || step === undefined) return parts;
+  const past = drawBuilding(shape, x, y, size, height, was).parts;
+  return parts.map((part, i) => {
+    const before = past[i];
+    return before ? { ...part, was: { fill: before.fill, stroke: before.stroke ?? 'none' } } : part;
+  });
+};
 
 interface Extent {
   left: number;
@@ -179,9 +220,9 @@ export const compose = (input: SceneInput, room: Room, measure: Measure): Scene 
     // The picture may be wider than its ground, as long as it still fits into the room.
     const spare = Math.max(24, (room.width - (extent.right - extent.left) * zoom) / 2 - PAD);
     const bounds = { left: extent.left * zoom - spare, right: extent.right * zoom + spare };
-    const onRoofs = (input.roofLabels ?? []).flatMap(({ building, name, short, count }) => {
+    const onRoofs = (input.roofLabels ?? []).flatMap(({ building, ...words }) => {
       const roof = roofs.get(building);
-      return roof ? [{ id: building, x: roof.x * zoom, y: roof.y * zoom, name, short, count }] : [];
+      return roof ? [{ id: building, x: roof.x * zoom, y: roof.y * zoom, ...words }] : [];
     });
     const big: LabelStyle = {
       ...style,
@@ -246,13 +287,25 @@ export const compose = (input: SceneInput, room: Room, measure: Measure): Scene 
       width: line.width ?? 7,
       opacity: line.opacity ?? 1,
       running: line.running ?? false,
+      against: line.against ?? false,
+      step: line.step,
+      ends: line.ends,
+      both: line.both ?? false,
     })),
     buildings: drawn.map(({ item, building }) => ({
       id: item.id,
-      parts: building.parts,
-      icon: building.icon ? { d: item.icon, transform: building.icon, ink: item.tone.ink } : null,
+      parts: withPast(item, building.parts),
+      icon: building.icon ? { d: item.icon, transform: building.icon, ink: item.tone.ink, was: item.was?.ink } : null,
+      step: item.step,
+      hop: item.hop,
     })),
-    labels: result.labels.map((label) => ({ ...label, x: label.x - left, y: label.y - top })),
+    beat: Math.min(LONGEST_BEAT, ALL_BEATS / Math.max(1, ...input.buildings.map((item) => item.step ?? 0))),
+    labels: result.labels.map(({ roof, ...label }) => ({
+      ...label,
+      x: label.x - left,
+      y: label.y - top,
+      ...(roof ? { roof: { x: roof.x - left, y: roof.y - top } } : {}),
+    })),
     style: result.style,
   };
 };

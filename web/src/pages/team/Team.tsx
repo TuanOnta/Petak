@@ -1,20 +1,26 @@
 import { useQuery } from '@tanstack/react-query';
 import { getRouteApi, Link, useNavigate } from '@tanstack/react-router';
+import { useEffect, useState } from 'react';
 import type { Schemas } from '../../api/client';
 import { queries } from '../../api/queries';
+import { remember } from '../../api/visited';
 import { NOBODY } from '../../city/team';
 import { headingSize } from '../../city/view/measure';
 import { Icon } from '../../ui/Icon';
 import { CopyButton, Empty, Failure, Loading, Mistake, ui, useTitle } from '../../ui/parts';
-import { count, few, number, since, when } from '../../ui/words';
+import { DownloadList } from '../../ui/Table';
+import { count, few, fullName, kindAndOwner, number, since, when } from '../../ui/words';
 import { Fact, Legend } from '../city/City';
 import city from '../city/City.module.css';
 import { Panel } from '../shared/Finder';
+import { Quiet } from '../shared/Quiet';
+import { isReachable, Reach } from '../shared/Reach';
 import { AsMapOrList, spoken, TeamStage } from '../shared/Stage';
 import stage from '../shared/Stage.module.css';
 import { useCan } from '../shared/session';
 import { About, sizeWords } from './About';
 import { useRemoveMissing } from './actions';
+import { Note, Runbook } from './Note';
 import styles from './Team.module.css';
 
 const route = getRouteApi('/shell/teams/$team');
@@ -59,7 +65,7 @@ export const Team = () => {
             <Selected key={current.impact.asset.id} view={current} impact={current.impact} team={team} />
           ) : (
             <>
-              <Overview view={current} />
+              <Overview key={`${team} ${part}`} view={current} />
               {current.buildings.length > 0 && <Legend flows={current.flows} />}
             </>
           ))}
@@ -91,7 +97,13 @@ export const Team = () => {
             {as === 'list' ? (
               <TeamList view={view.data} onPick={pick} />
             ) : (
-              <TeamStage map={view.data} title={`${view.data.name} and what it touches`} onPick={pick} />
+              <TeamStage
+                map={view.data}
+                title={`${view.data.name} and what it touches`}
+                depth={view.data.part ? 3 : 2}
+                caption={view.data.impact ? inOneLine(view.data.impact) : undefined}
+                onPick={pick}
+              />
             )}
           </>
         )}
@@ -103,7 +115,7 @@ export const Team = () => {
 const Overview = ({ view }: { view: View }) => {
   const nobody = !view.team;
   return (
-    <div aria-live="polite" className={city.words}>
+    <div aria-live="polite" className={`${city.words} ${city.fresh}`}>
       <h1 className={ui.title}>
         {view.part
           ? `${view.part.name} and what they touch`
@@ -111,21 +123,29 @@ const Overview = ({ view }: { view: View }) => {
             ? 'No owner yet'
             : `${view.name} and what it touches`}
       </h1>
-      <p className={ui.lead}>
-        {view.buildings.some((building) => building.combined)
-          ? 'This is too much for one map, so similar groups share a building. The taller it is, the more relies on it. Click one to look inside.'
-          : 'Each building is a group, so 96 identical pods are one building. The taller it is, the more relies on it. Click one to see what depends on it.'}
-      </p>
+      <p className={ui.lead}>{inBuildings(view)}</p>
       <LeftOut view={view} />
       {nobody ? (
         <Link to="/no-owner" className={`${ui.main} ${city.open}`}>
           Find owners
         </Link>
       ) : (
-        view.team?.channel && <Fact head="Reach them at" text={view.team.channel} />
+        isReachable(view.team) && <Fact head="Reach them at" text={<Reach team={view.team} />} />
       )}
     </div>
   );
+};
+
+/** What one building stands for on this map. */
+const inBuildings = ({ buildings }: View): string => {
+  const combined = buildings.filter((building) => building.combined);
+  if (combined.length > 0 && combined.every((building) => building.combined?.opensList))
+    return 'This is too much for one map, so it only shows what the most relies on. The taller a building is, the more that is. “Everything else” opens the list.';
+  if (combined.length > 0)
+    return 'This is too much for one map, so similar groups share a building. The taller it is, the more relies on it. Click one to look inside.';
+  if (buildings.some((building) => building.with.length > 0))
+    return 'Each building is an application with everything that belongs to it, such as its Service. The taller it is, the more relies on it. Click one to see what depends on it.';
+  return 'Each building is a group, so 96 identical pods are one building. The taller it is, the more relies on it. Click one to see what depends on it.';
 };
 
 /** Says so when the map does not draw every line. */
@@ -139,7 +159,7 @@ const LeftOut = ({ view }: { view: View }) => {
 };
 
 /** What "Copy who to call" copies. */
-export const whoToCall = (impact: Impact): string => {
+export const whoToCall = (impact: Impact, runbook?: string | null): string => {
   const lines = impact.teams.map((one) => {
     const names = few(
       one.groups.map((group) => group.name),
@@ -150,8 +170,18 @@ export const whoToCall = (impact: Impact): string => {
       ? `${one.team.name}${one.team.channel ? ` (${one.team.channel})` : ''}: ${names}`
       : `No owner: ${names}`;
   });
-  return [`${impact.asset.name} is down. ${count(impact.assetCount, 'asset')} affected.`, ...lines].join('\n');
+  return [
+    `${fullName(impact.asset)} is down. ${count(impact.assetCount, 'asset')} affected.`,
+    ...lines,
+    ...(runbook ? [`Runbook: ${runbook}`] : []),
+  ].join('\n');
 };
+
+/** For a picture of the map that somebody reads without the page around it. */
+const inOneLine = ({ asset, assetCount, teams }: Impact): string =>
+  assetCount === 0
+    ? `${fullName(asset)} holds up nothing else`
+    : `${fullName(asset)} holds up ${count(assetCount, 'asset')} in ${count(teams.filter((one) => one.team).length, 'team')}`;
 
 /** What a failure does. Sometimes nothing yellow is in view, because all of it belongs to teams that are not. */
 const effect = ({ groupCount, outside }: Impact): string => {
@@ -169,8 +199,15 @@ const Selected = ({ view, impact, team }: { view: View; impact: Impact; team: st
   const editor = useCan('editor');
   const remove = useRemoveMissing();
   const navigate = useNavigate();
+  const known = useQuery(queries.asset(asset.id)).data;
+  useEffect(() => {
+    const { id, name, type } = asset;
+    remember({ id, name, type, sub: kindAndOwner(asset), team });
+  }, [asset, team]);
+  const runbook = known?.note?.link;
+  const main = runbook ? ui.quiet : ui.main;
   return (
-    <div className={city.words}>
+    <div className={`${city.words} ${city.fresh}`}>
       <div aria-live="polite" className={city.words}>
         <h1 className={ui.title} style={{ fontSize: headingSize(asset.name, 326) }}>
           <em data-tone="coral" className={styles.name}>
@@ -196,20 +233,25 @@ const Selected = ({ view, impact, team }: { view: View; impact: Impact; team: st
           </p>
         )}
         <Mistake error={remove.error} />
+        {known && <Quiet source={known.source.id} />}
+        {known && <Short of={known} />}
         <p className={ui.lead}>
+          {asset.within && `This is the one in ${asset.within}. `}
           {impact.assetCount > 0
             ? `If this ${sizeWords(asset)} fails, ${effect(impact)}`
             : 'Nothing we know of calls it. Only the people using it directly would notice.'}
         </p>
       </div>
+      {known?.note && <Note asset={asset.id} note={known.note} editor={editor} />}
       <div className={styles.actions}>
+        {runbook && <Runbook link={runbook} main />}
         {asset.assets > 1 && (
-          <Link to="/assets/$asset/members" params={{ asset: asset.id }} search={{ team }} className={ui.main}>
+          <Link to="/assets/$asset/members" params={{ asset: asset.id }} search={{ team }} className={main}>
             See all {count(asset.assets, asset.unit.one, asset.unit.many)}
           </Link>
         )}
         {!asset.team && editor && (
-          <Link to="/no-owner" search={{ q: asset.name }} className={asset.assets > 1 ? ui.quiet : ui.main}>
+          <Link to="/no-owner" search={{ q: asset.name }} className={asset.assets > 1 ? ui.quiet : main}>
             Find an owner
           </Link>
         )}
@@ -223,7 +265,7 @@ const Selected = ({ view, impact, team }: { view: View; impact: Impact; team: st
             See more of it in {impact.betterView.name}
           </Link>
         )}
-        {impact.assetCount > 0 && <CopyButton text={whoToCall(impact)} label="Copy who to call" />}
+        {impact.assetCount > 0 && <CopyButton text={whoToCall(impact, runbook)} label="Copy who to call" />}
       </div>
       {impact.teams.length > 0 && (
         <ul className={styles.teams}>
@@ -238,7 +280,11 @@ const Selected = ({ view, impact, team }: { view: View; impact: Impact; team: st
                   one.groupCount,
                 )}
               />
-              {one.team?.channel && <p className={ui.sub}>{one.team.channel}</p>}
+              {isReachable(one.team) && (
+                <p className={ui.sub}>
+                  <Reach team={one.team} />
+                </p>
+              )}
             </li>
           ))}
         </ul>
@@ -258,10 +304,18 @@ const Selected = ({ view, impact, team }: { view: View; impact: Impact; team: st
           </ul>
         </section>
       )}
+      <Lately id={asset.id} />
       <Link to="/routes" search={{ to: asset.id }} className={`${ui.text} ${styles.routes}`}>
         <Icon name="routes" />
         How something reaches it
       </Link>
+      {!asset.missingSince && (
+        <Link to="/what-if" search={{ fail: asset.id }} className={`${ui.text} ${styles.routes}`}>
+          <Icon name="plus" />
+          What if more fails with it?
+        </Link>
+      )}
+      {known && !known.note && !asset.missingSince && <Note asset={asset.id} note={undefined} editor={editor} />}
       <About id={asset.id} open={impact.callsUnknown && impact.assetCount === 0} />
       <LeftOut view={view} />
       {view.syncedAt && <p className={ui.sub}>As of {when(view.syncedAt)}</p>}
@@ -269,9 +323,61 @@ const Selected = ({ view, impact, team }: { view: View; impact: Impact; team: st
   );
 };
 
+/** When not all of its members are there. Kubernetes says how many there should be. */
+const Short = ({ of: { wanted, lost, unit } }: { of: Schemas['AssetDetail'] }) => {
+  if (wanted === 0) return <p className={ui.lead}>It is switched off. Kubernetes is told to run none of it.</p>;
+  if (lost === 0) return null;
+  return (
+    <p className={styles.missing}>
+      {number(lost)} of {count(wanted ?? lost, unit.one, unit.many)} {lost === 1 ? 'is' : 'are'} missing.
+    </p>
+  );
+};
+
+const FIRST = 3;
+
+/** Why it may have failed: what changed in it, and in everything it needs. */
+const Lately = ({ id }: { id: string }) => {
+  const changes = useQuery(queries.suspects(id)).data?.items;
+  const [all, setAll] = useState(false);
+  if (!changes) return null;
+  return (
+    <section>
+      <h2 className={city.fact}>Changed lately</h2>
+      {changes.length === 0 ? (
+        <p className={ui.lead}>Nothing in the last 7 days: not in it, not in who calls it, and not in what it needs.</p>
+      ) : (
+        <ul className={styles.lately}>
+          {(all ? changes : changes.slice(0, FIRST)).map((change) => (
+            <li key={change.id}>
+              <Link
+                to="/teams/$team"
+                params={{ team: change.view.teamId ?? NOBODY }}
+                search={{ asset: change.assetId }}
+                className={styles.change}
+              >
+                {change.text}
+              </Link>
+              <span className={ui.sub}>
+                {when(change.at)}
+                {change.distance > 0 && ', in something it needs'}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {!all && changes.length > FIRST && (
+        <button type="button" className={ui.text} onClick={() => setAll(true)}>
+          Show {number(changes.length - FIRST)} more
+        </button>
+      )}
+    </section>
+  );
+};
+
 /** The same map for people who read it instead of looking at it. */
 const TeamList = ({ view, onPick }: { view: View; onPick: (building: Schemas['ViewBuilding']) => void }) => {
-  const names = new Map(view.buildings.map((building) => [building.id, building.name]));
+  const names = new Map(view.buildings.map((building) => [building.id, fullName(building)]));
   const others = (id: string, side: 'from' | 'to') =>
     view.lines
       .filter((line) => line[side] === id)
@@ -279,7 +385,7 @@ const TeamList = ({ view, onPick }: { view: View; onPick: (building: Schemas['Vi
       .sort()
       .join(', ');
   const sorted = [...view.buildings].sort(
-    (a, b) => (a.distance ?? 99) - (b.distance ?? 99) || (a.name < b.name ? -1 : 1),
+    (a, b) => (a.distance ?? 99) - (b.distance ?? 99) || (fullName(a) < fullName(b) ? -1 : 1),
   );
   const state = (building: Schemas['ViewBuilding']) => {
     if (building.missingSince) return `Not seen since ${since(building.missingSince)}`;
@@ -313,6 +419,7 @@ const TeamList = ({ view, onPick }: { view: View; onPick: (building: Schemas['Vi
                 >
                   {building.name}
                 </button>
+                {building.within && <span className={ui.sub}>{building.within}</span>}
               </th>
               <td className={ui.muted}>{building.typeName}</td>
               <td>{view.districts.find((district) => district.id === building.district)?.name}</td>
@@ -324,6 +431,14 @@ const TeamList = ({ view, onPick }: { view: View; onPick: (building: Schemas['Vi
           ))}
         </tbody>
       </table>
+      {view.impact && view.impact.groupCount > 0 && (
+        <p style={{ display: 'flex', alignItems: 'center', marginTop: 'auto' }}>
+          <span className={`${ui.muted} ${ui.grow}`}>
+            {view.impact.outside > 0 && `${count(view.impact.outside, 'more affected group')} in teams off this view.`}
+          </span>
+          <DownloadList list="impact" assets={view.impact.asset.id} />
+        </p>
+      )}
     </div>
   );
 };

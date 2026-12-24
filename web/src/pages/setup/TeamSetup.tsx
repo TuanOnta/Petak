@@ -9,6 +9,7 @@ import { Failure, Loading, Mistake, ui, useTitle } from '../../ui/parts';
 import { count, number } from '../../ui/words';
 import { cityLabels, cityScene } from '../city/CityMap';
 import { SceneStage } from '../shared/Stage';
+import { LOOKS, lookOf } from './looks';
 import styles from './Setup.module.css';
 
 export type RuleInput = Schemas['RuleInput'];
@@ -44,14 +45,6 @@ export const usePreview = (items: readonly RuleInput[] | undefined) =>
     enabled: items !== undefined,
     placeholderData: (old) => old,
   });
-
-const FIELDS: Record<Schemas['RuleField'], string> = {
-  namespace: 'Namespace',
-  label: 'Label',
-  name: 'Name',
-  type: 'Type',
-  source: 'Source',
-};
 
 export const TeamSetup = () => {
   useTitle('Who owns what');
@@ -127,9 +120,9 @@ export const TeamSetup = () => {
                       </label>
                     </td>
                     <td>
-                      {FIELDS[rule.field]}{' '}
+                      {LOOKS[lookOf(rule).look]}{' '}
                       <code className={styles.pattern}>
-                        {rule.labelKey ? `${rule.labelKey}=` : ''}
+                        {lookOf(rule).label && `${lookOf(rule).label}=`}
                         {rule.patterns.slice(0, 4).join(', ')}
                         {rule.patterns.length > 4 && `, and ${rule.patterns.length - 4} more`}
                       </code>

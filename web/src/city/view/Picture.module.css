@@ -7,10 +7,18 @@
     transform 280ms var(--quick);
 }
 
+/* A closer map grows out of the place that was clicked, and one further away comes back from there. */
 @starting-style {
   .picture {
     opacity: 0;
-    transform: scale(0.96);
+  }
+
+  .picture[data-way="in"] {
+    transform: scale(0.93);
+  }
+
+  .picture[data-way="out"] {
+    transform: scale(1.06);
   }
 }
 
@@ -40,9 +48,178 @@
   animation: run 800ms linear infinite;
 }
 
+.run[data-against] {
+  animation-direction: reverse;
+}
+
 @keyframes run {
   to {
     stroke-dashoffset: -16;
+  }
+}
+
+.building {
+  transition: transform 180ms var(--quick);
+}
+
+.building > path {
+  transition:
+    fill 200ms ease,
+    stroke 200ms ease;
+}
+
+.ground > path {
+  transition: fill 160ms ease;
+}
+
+/*
+ * What a failure reaches, it reaches one step after the other: the line first, and then whoever calls. Only colours
+ * change, so nobody loses their place on the map.
+ */
+.hit > path {
+  animation: hit 220ms ease backwards;
+  animation-delay: calc(var(--wait, 0ms) + var(--step) * var(--beat));
+}
+
+/* Straight from violet to yellow is a muddy brown. Through a pale light, it looks as if a lamp goes on. */
+@keyframes hit {
+  from {
+    fill: var(--fill);
+    stroke: var(--stroke);
+  }
+
+  45% {
+    fill: #fff5bd;
+    stroke: #fff5bd;
+  }
+}
+
+.hit > .ink {
+  animation-name: hit-ink;
+}
+
+@keyframes hit-ink {
+  from {
+    stroke: var(--stroke);
+  }
+}
+
+.told {
+  animation: told 220ms ease backwards;
+  animation-delay: calc(var(--wait, 0ms) + var(--step) * var(--beat));
+}
+
+/* The background is grey for a moment on its way. The text changes right there, so it can always be read. */
+@keyframes told {
+  from {
+    background-color: var(--deep);
+    color: #ffffff;
+  }
+
+  22% {
+    color: #ffffff;
+  }
+
+  23% {
+    color: var(--deep);
+  }
+
+  45% {
+    background-color: #fff5bd;
+    color: var(--deep);
+  }
+}
+
+.spread {
+  stroke-dasharray: 1.01 2;
+  animation: spread calc(var(--beat) * 1.5) linear backwards;
+  animation-delay: calc(var(--wait, 0ms) + var(--step) * var(--beat));
+}
+
+.spread[data-against] {
+  animation-name: spread-back;
+}
+
+@keyframes spread {
+  from {
+    stroke-dashoffset: 1.02;
+  }
+}
+
+@keyframes spread-back {
+  from {
+    stroke-dashoffset: -1.02;
+  }
+}
+
+.run {
+  transition: opacity 200ms ease;
+}
+
+@starting-style {
+  .run {
+    opacity: 0;
+  }
+}
+
+.run[style*="--step"] {
+  transition-delay: calc(var(--wait, 0ms) + (var(--step) + 1) * var(--beat));
+}
+
+/* Something is done. It hops once, and lands. */
+.hop {
+  animation: hop 420ms backwards;
+  animation-delay: calc(var(--step) * 55ms);
+}
+
+@keyframes hop {
+  from {
+    animation-timing-function: var(--quick);
+  }
+
+  45% {
+    transform: translateY(-16px);
+    animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6);
+  }
+}
+
+/* The city builds itself: first the ground, then the buildings from the back to the front, and then the lines. */
+.rise .ground {
+  animation: rise 420ms var(--quick) backwards;
+  animation-delay: calc(var(--turn) * 40ms);
+}
+
+.rise .building,
+.rise .label {
+  animation: rise 460ms var(--quick) backwards;
+  animation-delay: calc(140ms + var(--turn) * var(--gap));
+}
+
+.rise .stems {
+  animation: appear 400ms ease backwards;
+  animation-delay: calc(260ms + var(--all) * var(--gap));
+}
+
+.rise .label {
+  animation-name: appear;
+  animation-delay: calc(300ms + var(--turn) * var(--gap));
+}
+
+.rise .lines {
+  animation: appear 400ms ease backwards;
+  animation-delay: calc(260ms + var(--all) * var(--gap));
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(26px);
+  }
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
   }
 }
 
@@ -50,8 +227,55 @@
   stroke-width: 2;
 }
 
+.hint {
+  display: none;
+}
+
 .pick {
   cursor: pointer;
+}
+
+/* What is under the pointer comes closer, and only its own lines stay bright, next to those that are the answer. */
+@media (hover: hover) and (pointer: fine) {
+  .building.pick[data-hot] {
+    transform: translateY(-5px);
+  }
+
+  .ground.pick[data-hot] > path:last-of-type {
+    fill: #7d67f8;
+  }
+
+  .picture[data-pointed] [data-from]:not([data-hot], [data-on]) > .line {
+    opacity: 0.22;
+    transition-delay: 70ms;
+  }
+
+  .picture[data-pointed] [data-from][data-hot] > .line {
+    opacity: 1;
+  }
+
+  /* Dashes run from who calls to who is called. */
+  .picture[data-pointed] [data-from][data-hot] > .hint {
+    display: inline;
+  }
+}
+
+.stems {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.stem {
+  fill: var(--deep);
+  stroke: var(--deep);
+  stroke-width: 2;
+}
+
+.stem[data-hot] {
+  fill: #ffffff;
+  stroke: #ffffff;
 }
 
 .label {
@@ -117,7 +341,8 @@ button.label::after {
 }
 
 @media (hover: hover) and (pointer: fine) {
-  button.label:hover {
+  button.label:hover,
+  button.label[data-hot] {
     z-index: 1;
     outline: 2px solid #ffffff;
     outline-offset: 1px;
@@ -141,4 +366,14 @@ button.label::after {
 .count {
   opacity: 0.85;
   font-weight: 500;
+}
+
+/* Someone who works with the keyboard wants the answer, not the way there. The dashes stay, because they say something. */
+:global(:root[data-by="keyboard"]) :is(.picture, .building, .run) {
+  transition: none;
+}
+
+:global(:root[data-by="keyboard"])
+  :is(.hit > path, .told, .spread, .hop, .rise .ground, .rise .building, .rise .label, .rise .lines) {
+  animation: none;
 }

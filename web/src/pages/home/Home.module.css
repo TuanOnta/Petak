@@ -106,6 +106,12 @@
   border-radius: 12px;
 }
 
+.all {
+  align-self: flex-start;
+  margin-left: -10px;
+  font-weight: 700;
+}
+
 .what {
   display: block;
   font-weight: 700;

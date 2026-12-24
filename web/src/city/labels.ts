@@ -10,6 +10,8 @@ export interface LabelInput {
   readonly name: string;
   /** The same name in fewer letters. Without it, a name that is too long loses its middle. */
   readonly short?: string | undefined;
+  /** Where it is, when another one on the map has the same name. Such a label always says it. */
+  readonly place?: string | undefined;
   readonly count: string;
 }
 
@@ -22,7 +24,10 @@ export interface Label {
   readonly height: number;
   /** The name, shortened in the middle when there is no room for all of it. */
   readonly name: string;
+  readonly place: string;
   readonly count: string;
+  /** The middle of the roof, when there was no room for the label near it. A thin line leads there. */
+  readonly roof?: { readonly x: number; readonly y: number };
 }
 
 export interface LabelStyle {
@@ -44,10 +49,14 @@ export type Measure = (text: string, size: number, bold: boolean) => number;
 const APART = 3;
 /** A name never gets shorter than this many letters, so "worker-001" is always complete. */
 const SHORTEST = 12;
+/** The most letters of a place. It stands next to a name, so there is less room for it. */
+const PLACE = 16;
 /** Where a label can go: so many times its height above its place, and so many times its width beside it. */
 const FARTHEST = 30;
 const UP = [0, 0.4, -0.4, 0.8, 1.2, -0.8, 1.7, 2.3, 3, 4, 5.5, 7, 9, 12, 16, 22, FARTHEST];
 const ASIDE = [0, -0.2, 0.2, -0.42, 0.42];
+/** So many times its height above the usual place, a label looks as if it belonged to another building. */
+const AWAY = 1.2;
 
 export const labelStyle = (zoom: number): LabelStyle => {
   const font = Math.max(12, Math.min(16, 14 * zoom));
@@ -108,12 +117,12 @@ export const placeLabels = (
   /** Letters on the ground. A label covers them only when every other place is worse. */
   ground: readonly Box[] = [],
 ): Label[] => {
-  const widthOf = (name: string, count: string) =>
+  const widthOf = (name: string, ...more: string[]) =>
     Math.ceil(
       2 * style.padding +
         style.icon +
         measure(name, style.font, true) +
-        (count ? style.gap + measure(count, style.font, false) : 0) +
+        more.reduce((sum, text) => sum + (text ? style.gap + measure(text, style.font, false) : 0), 0) +
         2,
     );
   const roofs = inputs.map((input) => ({ id: input.id, x: input.x - 9, y: input.y - 6, width: 18, height: 12 }));
@@ -129,9 +138,10 @@ export const placeLabels = (
               ...(!style.brief && [...input.name].length <= style.letters ? [{ name: input.name, lost: 0 }] : []),
               ...cuts(input.short, style.letters).map(({ name, lost }) => ({ name, lost: lost + 5 })),
             ];
+      const place = shorten(input.place ?? '', PLACE);
       const all = names.flatMap(({ name, lost }) => {
-        const plain = { name, count: input.count, width: widthOf(name, input.count), lost };
-        return input.count ? [plain, { name, count: '', width: widthOf(name, ''), lost: lost + 9 }] : [plain];
+        const plain = { name, place, count: input.count, width: widthOf(name, place, input.count), lost };
+        return input.count ? [plain, { ...plain, count: '', width: widthOf(name, place), lost: lost + 9 }] : [plain];
       });
       return [input.id, all.sort((a, b) => a.lost - b.lost)] as const;
     }),
@@ -147,13 +157,15 @@ export const placeLabels = (
     };
   };
 
+  const stem = ({ x, y }: LabelInput, up: number) => (up >= AWAY ? { roof: { x, y } } : {});
+
   const attempt = (order: readonly LabelInput[]) => {
     const done = new Map<string, Label & { cost: number }>();
     const placed: Box[] = [];
     let total = 0;
     for (const input of order) {
       let best: (Label & { cost: number }) | undefined;
-      for (const { name, count, width, lost } of forms.get(input.id) ?? []) {
+      for (const { name, place, count, width, lost } of forms.get(input.id) ?? []) {
         if (best && lost >= best.cost) break;
         for (const up of UP) {
           const away = lost + Math.abs(up) * 17 + (up < 0 ? 4 : 0);
@@ -167,7 +179,7 @@ export const placeLabels = (
             for (const roof of roofs) if (roof.id !== input.id && overlap(box, roof, 0)) hidden += 8;
             for (const letters of ground) if (overlap(box, letters, 0)) hidden += 5;
             if (best && cost + hidden >= best.cost) continue;
-            best = { ...box, id: input.id, name, count, cost: cost + hidden };
+            best = { ...box, ...stem(input, up), id: input.id, name, place, count, cost: cost + hidden };
           }
         }
       }
@@ -176,7 +188,8 @@ export const placeLabels = (
       for (let up = FARTHEST; !best && last; up++) {
         const box = boxAt(input, last.width, up, 0);
         if (placed.some((other) => overlap(box, other, APART))) continue;
-        best = { ...box, id: input.id, name: last.name, count: last.count, cost: last.lost + up * 17 };
+        const { name, place, count, lost } = last;
+        best = { ...box, ...stem(input, up), id: input.id, name, place, count, cost: lost + up * 17 };
       }
       if (best) {
         done.set(input.id, best);

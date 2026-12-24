@@ -5,10 +5,11 @@ import { getRouteApi, Link, useNavigate } from '@tanstack/react-router';
 import { queries } from '../../api/queries';
 import { Icon } from '../../ui/Icon';
 import { Empty, Failure, Loading, ui, useAddressText, useTitle } from '../../ui/parts';
-import { Pager } from '../../ui/Table';
-import { count, number, since } from '../../ui/words';
+import { DownloadList, Pager } from '../../ui/Table';
+import { count, kind, number, since } from '../../ui/words';
 import city from '../city/City.module.css';
 import { Panel } from '../shared/Finder';
+import { isReachable, Reach } from '../shared/Reach';
 import styles from './Members.module.css';
 
 const route = getRouteApi('/shell/teams/$team/groups');
@@ -80,7 +81,7 @@ export const Groups = () => {
                         </Link>
                       </th>
                       <td className={ui.muted}>
-                        {group.typeName}
+                        {kind(group)}
                         {group.missingSince && (
                           <span className={styles.missing}>, not seen since {since(group.missingSince)}</span>
                         )}
@@ -101,7 +102,9 @@ export const Groups = () => {
                     : undefined
                 }
                 onNext={page?.next ? () => void go({ ...kept, cursor: page.next ?? '' }) : undefined}
-              />
+              >
+                <DownloadList list="groups" team={team} q={q} />
+              </Pager>
             </>
           )}
         </div>
@@ -153,7 +156,7 @@ export const Teams = () => {
                         {team.name}
                       </Link>
                     </th>
-                    <td className={ui.muted}>{team.channel ?? 'Unknown'}</td>
+                    <td className={ui.muted}>{isReachable(team) ? <Reach team={team} /> : 'Unknown'}</td>
                     <td>{number(team.groups)}</td>
                     <td>{number(team.assets)}</td>
                   </tr>

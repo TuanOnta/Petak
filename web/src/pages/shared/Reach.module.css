@@ -1,0 +1,15 @@
+.reach {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--outline);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+  overflow-wrap: anywhere;
+  transition: text-decoration-color 160ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .reach:hover {
+    text-decoration-color: currentcolor;
+  }
+}

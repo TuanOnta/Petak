@@ -79,6 +79,9 @@
 }
 
 .title em {
+  /* A name moves to the next line as a whole, and only one that is too long breaks at a hyphen. */
+  display: inline-block;
+  max-width: 100%;
   color: var(--yellow);
   font-style: normal;
 }
@@ -173,6 +176,14 @@
   min-width: 0;
   min-height: 100vh;
   padding: 12px 24px 24px;
+}
+
+/* The list next to it can be longer than the window. This stays in the middle of what people see. */
+.area > .hint {
+  position: sticky;
+  top: 12px;
+  flex: none;
+  height: calc(100vh - 36px);
 }
 
 .map {

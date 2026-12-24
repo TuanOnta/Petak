@@ -80,6 +80,10 @@
   font-weight: 700;
 }
 
+.quiet {
+  margin-bottom: 8px;
+}
+
 .state[data-state="partial"],
 .state[data-state="failed"] {
   color: var(--coral-deep);
@@ -110,6 +114,11 @@
   padding: 18px;
   border-radius: 14px;
   background: var(--paper);
+}
+
+.naming {
+  display: grid;
+  gap: 6px;
 }
 
 .input {
@@ -195,6 +204,17 @@
   flex-direction: column;
   gap: 10px;
   align-items: flex-start;
+}
+
+.try {
+  display: flex;
+  gap: 10px;
+  width: 100%;
+}
+
+.try input {
+  flex: 1;
+  min-width: 0;
 }
 
 .links a {

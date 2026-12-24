@@ -8,7 +8,9 @@ import { createRoot } from 'react-dom/client';
 import { client } from './api/queries';
 import { fontReady } from './city/view/measure';
 import { router } from './router';
+import { watchHands } from './ui/motion';
 
+watchHands();
 // Labels are measured with the real font, so the first map waits for it.
 await fontReady;
 

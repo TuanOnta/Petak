@@ -4,6 +4,24 @@
   gap: 20px;
 }
 
+/* New words about something else. They come in quickly, because someone may be waiting for them. */
+.fresh {
+  transition:
+    opacity 160ms ease,
+    transform 200ms var(--quick);
+}
+
+@starting-style {
+  .fresh {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+:global(:root[data-by="keyboard"]) .fresh {
+  transition: none;
+}
+
 .open {
   align-self: flex-start;
   max-width: 100%;

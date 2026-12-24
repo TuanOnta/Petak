@@ -1,19 +1,22 @@
 // Every question to the server, with the key that its answer is remembered under.
 
-import { keepPreviousData, QueryCache, QueryClient, queryOptions } from '@tanstack/react-query';
+import { keepPreviousData, MutationCache, QueryCache, QueryClient, queryOptions } from '@tanstack/react-query';
 import { answer, api, Problem, type Schemas } from './client';
+import { forget } from './visited';
 
 const MINUTE = 60_000;
 
+/** The session ended somewhere else. The sign-in page takes over, and the address stays. */
+const onError = (error: Error): void => {
+  // A wrong password is a 401 too, but it says nothing about a session.
+  if (error instanceof Problem && error.code === 'not_signed_in') {
+    void client.invalidateQueries({ queryKey: ['session'] });
+  }
+};
+
 export const client: QueryClient = new QueryClient({
-  queryCache: new QueryCache({
-    onError: (error, query) => {
-      // The session ended somewhere else. The sign-in page takes over, and the address stays.
-      if (error instanceof Problem && error.status === 401 && query.queryKey[0] !== 'session') {
-        void client.invalidateQueries({ queryKey: ['session'] });
-      }
-    },
-  }),
+  queryCache: new QueryCache({ onError }),
+  mutationCache: new MutationCache({ onError }),
   defaultOptions: {
     queries: {
       staleTime: 10_000,
@@ -28,6 +31,7 @@ export const client: QueryClient = new QueryClient({
  * because the page that shows it would otherwise wait for a session that nobody asks for any more.
  */
 export const changePerson = (session: Schemas['SessionInfo']): void => {
+  forget();
   client.setQueryData(['session'], session);
   client.removeQueries({ predicate: (query) => query.queryKey[0] !== 'session' });
 };
@@ -81,6 +85,58 @@ export const queries = {
       queryFn: ({ signal }) => answer(api.GET('/api/assets/{id}/members', { signal, params: { path: { id }, query } })),
       ...live,
     }),
+  /** What changed in an asset and in everything it needs. */
+  suspects: (id: string) =>
+    queryOptions({
+      queryKey: ['suspects', id],
+      queryFn: ({ signal }) => answer(api.GET('/api/assets/{id}/changes', { signal, params: { path: { id } } })),
+      refetchInterval: MINUTE,
+    }),
+  changes: (query: { q: string; team?: string; from?: string; to?: string; cursor?: number }) =>
+    queryOptions({
+      queryKey: ['changes', query],
+      queryFn: ({ signal }) => answer(api.GET('/api/changes', { signal, params: { query } })),
+      ...live,
+    }),
+  /** How much changed on every day, on the clock of the reader. */
+  changeDays: (query: { q: string; team?: string }) =>
+    queryOptions({
+      queryKey: ['change days', query],
+      queryFn: ({ signal }) =>
+        answer(
+          api.GET('/api/changes/days', {
+            signal,
+            params: { query: { ...query, ahead: -new Date().getTimezoneOffset() } },
+          }),
+        ),
+      ...live,
+    }),
+  /** What happens when all of these fail at the same time. */
+  together: (assets: string) =>
+    queryOptions({
+      queryKey: ['together', assets],
+      queryFn: ({ signal }) => answer(api.GET('/api/impact', { signal, params: { query: { assets } } })),
+      ...live,
+    }),
+  weakSpots: (query: { team?: string; cursor?: string }) =>
+    queryOptions({
+      queryKey: ['weak', query],
+      queryFn: ({ signal }) => answer(api.GET('/api/weak-spots', { signal, params: { query } })),
+      ...live,
+    }),
+  /** What complete syncs did not find any more. */
+  missing: (query: { cursor?: string }) =>
+    queryOptions({
+      queryKey: ['missing', query],
+      queryFn: ({ signal }) => answer(api.GET('/api/missing', { signal, params: { query } })),
+      ...live,
+    }),
+  unknownCalls: (query: { team?: string; cursor?: string }) =>
+    queryOptions({
+      queryKey: ['calls', query],
+      queryFn: ({ signal }) => answer(api.GET('/api/unknown-calls', { signal, params: { query } })),
+      ...live,
+    }),
   teams: () =>
     queryOptions({ queryKey: ['teams'], queryFn: ({ signal }) => answer(api.GET('/api/teams', { signal })) }),
   groups: (team: string, query: { q: string; cursor?: string }) =>
@@ -124,6 +180,7 @@ export const queries = {
       queryFn: ({ signal }) => answer(api.GET('/api/sources', { signal })),
       refetchInterval: MINUTE / 2,
     }),
+  bots: () => queryOptions({ queryKey: ['bots'], queryFn: ({ signal }) => answer(api.GET('/api/bots', { signal })) }),
   users: () =>
     queryOptions({ queryKey: ['users'], queryFn: ({ signal }) => answer(api.GET('/api/users', { signal })) }),
   audit: (cursor?: number) =>

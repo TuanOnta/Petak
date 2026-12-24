@@ -1,5 +1,26 @@
 .about {
   border-top: 1px solid var(--slab);
+  interpolate-size: allow-keywords;
+}
+
+/* It folds open where the browser can do that, and is simply there everywhere else. */
+.about::details-content {
+  height: 0;
+  overflow: clip;
+  opacity: 0;
+  transition:
+    height 220ms var(--quick),
+    opacity 160ms ease,
+    content-visibility 220ms allow-discrete;
+}
+
+.about[open]::details-content {
+  height: auto;
+  opacity: 1;
+}
+
+:global(:root[data-by="keyboard"]) .about::details-content {
+  transition: none;
 }
 
 .summary {

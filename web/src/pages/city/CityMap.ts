@@ -3,6 +3,7 @@
 import type { Schemas } from '../../api/client';
 import type { Point } from '../../city/iso';
 import {
+  AFFECTED,
   DISTRICT,
   DISTRICT_NOBODY,
   DISTRICT_ON,
@@ -16,6 +17,7 @@ import type { LineItem, SceneInput } from '../../city/scene';
 import type { LabelLook } from '../../city/view/Picture';
 import { typeIcon } from '../../icons';
 import { count, number } from '../../ui/words';
+import { crossingOn, type Hit, type Spread } from './spread';
 
 type District = Schemas['CityDistrict'];
 
@@ -31,6 +33,8 @@ const CORNERS = [
 /** Lines run through the middle of a district, between its buildings. So many fit next to each other. */
 const AISLE = [0, 8, -8, 15, -15] as const;
 const TEAM = 'M12 3l9 5l-9 5l-9-5zM3 8v6l9 5l9-5V8';
+/** With more districts than this, their labels would cover the buildings. */
+const ROOMY = 9;
 
 /**
  * The place of a slot. The first nine slots fill a square of three by three, the next seven a square of four by
@@ -57,7 +61,33 @@ export interface CityData {
   readonly flows?: readonly Schemas['FlowRef'][];
 }
 
-export const cityScene = (city: CityData, selected?: string): SceneInput => {
+/** Who uses a district, and what it relies on. One line can stand for both. */
+export const neighbours = (
+  lines: readonly Pick<Schemas['CityLine'], 'from' | 'to' | 'both'>[],
+  id: string,
+): { usedBy: string[]; needs: string[] } => {
+  const other = ({ from, to }: { from: string; to: string }) => (from === id ? to : from);
+  const own = lines.filter((line) => line.from === id || line.to === id);
+  return {
+    usedBy: own.filter((line) => line.both || line.to === id).map(other),
+    needs: own.filter((line) => line.both || line.from === id).map(other),
+  };
+};
+
+/** The hit, when something in the district is affected and does not only fail itself. */
+const reach = (hit: Hit | undefined): Hit | undefined => (hit && Number.isFinite(hit.step) ? hit : undefined);
+
+/** The colours of one building, which stands for everything of its type in the district. */
+const toneOf = (district: District, type: string, hit: Hit | undefined) => {
+  const usual = district.kind === 'nobody' && !hit ? FAILED : NORMAL;
+  if (hit?.failing.has(type)) return { tone: FAILED };
+  const reached = reach(hit);
+  if (reached?.types.has(type)) return { tone: AFFECTED, was: NORMAL, step: reached.step };
+  return { tone: usual };
+};
+
+export const cityScene = (city: CityData, selected?: string, spread?: Spread): SceneInput => {
+  const hits = spread?.hits;
   const most = Math.max(
     1,
     ...city.districts.flatMap((district) => district.buildings.map((building) => building.assets)),
@@ -76,7 +106,8 @@ export const cityScene = (city: CityData, selected?: string): SceneInput => {
     const used = lanes.get(street) ?? 0;
     lanes.set(street, used + 1);
     const lane = AISLE[(line.flowId ? flows.indexOf(line.flowId) : used) % AISLE.length] ?? 0;
-    const on = !selected || line.from === selected || line.to === selected;
+    const crossing = spread && crossingOn(line, spread.crossings);
+    const on = spread ? crossing !== undefined : !selected || line.from === selected || line.to === selected;
     const points = [
       { x: a.x + lane, y: a.y + lane },
       { x: b.x + lane, y: a.y + lane },
@@ -89,7 +120,13 @@ export const cityScene = (city: CityData, selected?: string): SceneInput => {
         colour: line.flowId ? (colours.get(line.flowId) ?? PLAIN_LINE) : PLAIN_LINE,
         width: 5,
         opacity: on ? 1 : FADED,
-        running: Boolean(selected) && on,
+        // Dashes run from who calls to who is called. When both call each other, there is no direction to show.
+        running: Boolean(selected ?? spread) && on && !(line.both && !crossing),
+        both: line.both,
+        // The line runs from who calls to who is called, and a failure usually goes the other way.
+        against: crossing !== undefined && crossing.from !== line.from,
+        step: crossing?.distance,
+        ends: [line.from, line.to] as const,
       },
     ];
   });
@@ -115,34 +152,47 @@ export const cityScene = (city: CityData, selected?: string): SceneInput => {
           y: row * STEP + dy,
           size: BUILDING,
           height: heightOf(building.assets, most),
-          tone: district.kind === 'nobody' ? FAILED : NORMAL,
+          ...toneOf(district, building.type, hits?.get(district.id)),
         };
       });
     }),
     groundLabels: city.districts.map((district) => {
       const { column, row } = placeOf(district.slot);
+      const reached = reach(hits?.get(district.id));
+      // In a large city there is no room for both numbers. The label says the whole of it when someone points at it.
+      const both = city.districts.length <= ROOMY ? ` of ${number(district.assets)}` : '';
       return {
         id: district.id,
         x: column * STEP + SIZE,
         y: row * STEP + SIZE,
         name: district.name,
-        count: number(district.assets),
+        count: reached ? `${number(reached.assets)}${both}` : number(district.assets),
       };
     }),
   };
 };
 
-export const cityLabels = (city: CityData, selected?: string): Map<string, LabelLook> =>
+export const cityLabels = (
+  city: CityData,
+  selected?: string,
+  hits?: ReadonlyMap<string, Hit>,
+): Map<string, LabelLook> =>
   new Map(
     city.districts.map((district) => {
       const on = district.id === selected;
+      const hit = hits?.get(district.id);
+      const reached = reach(hit);
+      const calm = district.kind === 'nobody' && !hits?.size ? 'nobody' : 'plain';
       return [
         district.id,
         {
-          spoken: `${district.name} ${count(district.assets, 'asset')}`,
-          look: on ? 'affected' : district.kind === 'nobody' ? 'nobody' : 'plain',
+          spoken: reached
+            ? `${district.name}, ${number(reached.assets)} of ${count(district.assets, 'asset')} affected`
+            : `${district.name} ${count(district.assets, 'asset')}`,
+          look: on || reached ? 'affected' : hit?.failing.size ? 'selected' : calm,
           icon: TEAM,
           pressed: on,
+          step: reached?.step,
         },
       ];
     }),

@@ -1,5 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { placeOf } from './CityMap';
+import { neighbours, placeOf } from './CityMap';
+
+describe('the neighbours of a district', () => {
+  it('counts a line in both directions twice', () => {
+    const lines = [
+      { from: 'shop', to: 'data', both: false },
+      { from: 'tools', to: 'shop', both: true },
+      { from: 'data', to: 'tools', both: false },
+    ];
+    expect(neighbours(lines, 'shop')).toEqual({ usedBy: ['tools'], needs: ['data', 'tools'] });
+    expect(neighbours(lines, 'data')).toEqual({ usedBy: ['shop'], needs: ['tools'] });
+  });
+});
 
 describe('the place of a district', () => {
   it('fills a square from the inside, so nothing ever moves', () => {

@@ -1,0 +1,48 @@
+.jump {
+  width: min(640px, calc(100vw - 48px));
+  max-height: min(640px, 80vh);
+  margin: 12vh auto auto;
+  padding: 16px;
+  border: 0;
+  border-radius: 18px;
+  background: var(--ground);
+  color: #ffffff;
+  box-shadow: 0 0 0 2px var(--outline);
+  overflow: auto;
+}
+
+.jump::backdrop {
+  background: rgb(28 15 112 / 72%);
+}
+
+.jump [role="listbox"] {
+  margin: 0;
+}
+
+.heading {
+  margin: 16px 0 6px 10px;
+  color: var(--soft);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.keys {
+  margin: 12px 0 0 10px;
+}
+
+.keys kbd,
+.hint {
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--mid);
+  color: #ffffff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.hint {
+  background: var(--ground);
+  color: var(--soft);
+  pointer-events: none;
+}

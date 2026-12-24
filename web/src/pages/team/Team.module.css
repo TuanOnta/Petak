@@ -23,6 +23,22 @@
   gap: 14px;
 }
 
+.lately {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.change {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.change:hover {
+  text-decoration: underline;
+}
+
 .missing {
   padding: 12px 14px;
   border: 2px dashed var(--outline);

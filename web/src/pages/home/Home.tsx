@@ -11,8 +11,9 @@ import { typeIcon } from '../../icons';
 import { Icon } from '../../ui/Icon';
 import { Picker } from '../../ui/Picker';
 import { Failure, Loading, ui, useAddressText, useTitle } from '../../ui/parts';
-import { number, when } from '../../ui/words';
+import { count, fullName, number, when } from '../../ui/words';
 import { useFinder } from '../shared/Finder';
+import { Quiet } from '../shared/Quiet';
 import { SceneStage } from '../shared/Stage';
 import styles from './Home.module.css';
 
@@ -64,7 +65,7 @@ const podium = (all: readonly Attention[]): SceneInput => ({
     id: one.group.id,
     x: i * STEP + SPOT,
     y: -i * STEP + SPOT,
-    name: one.group.name,
+    name: fullName(one.group),
     count: remark(one),
   })),
 });
@@ -87,7 +88,11 @@ export const Home = () => {
       new Map<string, LabelLook>(
         attention?.map((one) => [
           one.group.id,
-          { spoken: `${one.group.name} ${remark(one)}`, look: LOOK[one.concern], icon: typeIcon(one.group.type).path },
+          {
+            spoken: `${fullName(one.group)} ${remark(one)}`,
+            look: LOOK[one.concern],
+            icon: typeIcon(one.group.type).path,
+          },
         ]),
       ),
     [attention],
@@ -124,58 +129,80 @@ export const Home = () => {
       ) : home.isError ? (
         <Failure error={home.error} retry={() => void home.refetch()} />
       ) : (
-        <div className={styles.columns}>
-          <section className={styles.first} aria-labelledby="first">
-            <h2 id="first" className={styles.heading}>
-              Check these first
-            </h2>
-            {attention && attention.length > 0 ? (
-              <SceneStage
-                scene={scene}
-                labels={labels}
-                title="Assets that need attention"
-                most={1.2}
-                onPick={(id) => {
-                  const one = attention.find((item) => item.group.id === id);
-                  if (one)
-                    void navigate({
-                      to: '/teams/$team',
-                      params: { team: one.view.teamId ?? NOBODY },
-                      search: { asset: id },
-                    });
-                }}
-              />
-            ) : (
-              <Nothing assets={home.data.assets} />
-            )}
-          </section>
-          <section className={styles.changes} aria-labelledby="changes">
-            <h2 id="changes" className={styles.heading}>
-              Changed recently
-            </h2>
-            {home.data.changes.length === 0 && (
-              <p className={ui.lead}>Nothing yet. Changes show up here after the next sync.</p>
-            )}
-            <ul>
-              {home.data.changes.map((change) => (
-                <li key={change.id}>
-                  <Link
-                    to="/teams/$team"
-                    params={{ team: change.view.teamId ?? NOBODY }}
-                    search={{ asset: change.assetId }}
-                    className={`${ui.row} ${styles.change}`}
-                  >
-                    <Icon path={typeIcon(change.type).path} size={26} weight={1.75} colour="var(--yellow)" />
-                    <span>
-                      <span className={styles.what}>{change.text}</span>
-                      <span className={ui.sub}>{when(change.at)}</span>
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </section>
-        </div>
+        <>
+          <Quiet />
+          <div className={styles.columns}>
+            <section className={styles.first} aria-labelledby="first">
+              <h2 id="first" className={styles.heading}>
+                Check these first
+              </h2>
+              {attention && attention.length > 0 ? (
+                <SceneStage
+                  scene={scene}
+                  labels={labels}
+                  title="Assets that need attention"
+                  most={1.2}
+                  onPick={(id) => {
+                    const one = attention.find((item) => item.group.id === id);
+                    if (one)
+                      void navigate({
+                        to: '/teams/$team',
+                        params: { team: one.view.teamId ?? NOBODY },
+                        search: { asset: id },
+                      });
+                  }}
+                />
+              ) : (
+                <Nothing assets={home.data.assets} />
+              )}
+              {home.data.assets > 0 && (
+                <Link to="/weak-spots" className={`${ui.text} ${styles.all}`}>
+                  <Icon name="city" />
+                  See where one failure is enough
+                </Link>
+              )}
+              {home.data.unknownCalls > 0 && (
+                <Link to="/calls" className={`${ui.text} ${styles.all}`}>
+                  <Icon name="routes" />
+                  Say what {count(home.data.unknownCalls, 'application')}{' '}
+                  {home.data.unknownCalls === 1 ? 'calls' : 'call'}
+                </Link>
+              )}
+            </section>
+            <section className={styles.changes} aria-labelledby="changes">
+              <h2 id="changes" className={styles.heading}>
+                Changed recently
+              </h2>
+              {home.data.changes.length === 0 && (
+                <p className={ui.lead}>Nothing yet. Changes show up here after the next sync.</p>
+              )}
+              <ul>
+                {home.data.changes.map((change) => (
+                  <li key={change.id}>
+                    <Link
+                      to="/teams/$team"
+                      params={{ team: change.view.teamId ?? NOBODY }}
+                      search={{ asset: change.assetId }}
+                      className={`${ui.row} ${styles.change}`}
+                    >
+                      <Icon path={typeIcon(change.type).path} size={26} weight={1.75} colour="var(--yellow)" />
+                      <span>
+                        <span className={styles.what}>{change.text}</span>
+                        <span className={ui.sub}>{when(change.at)}</span>
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+              {home.data.changes.length > 0 && (
+                <Link to="/changes" className={`${ui.text} ${styles.all}`}>
+                  <Icon name="clock" />
+                  See everything that changed
+                </Link>
+              )}
+            </section>
+          </div>
+        </>
       )}
     </main>
   );

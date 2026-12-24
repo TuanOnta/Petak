@@ -4,6 +4,23 @@
  */
 
 export interface paths {
+    "/api/ask": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ask what is affected when something fails, and whom to call. A bot can do this with its token, and nothing else */
+        get: operations["getAsk"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/assets/{id}": {
         parameters: {
             query?: never;
@@ -17,6 +34,40 @@ export interface paths {
         post?: never;
         /** Remove an asset that is missing. One that is still there comes back with the next sync, so it stays */
         delete: operations["deleteAssetsId"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assets/{id}/calls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Say that petak knows everything an asset calls, or take that back */
+        put: operations["putAssetsIdCalls"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assets/{id}/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What changed lately in an asset, in who calls it, and in everything it needs. When it fails, look here first */
+        get: operations["getAssetsIdChanges"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -56,6 +107,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/assets/{id}/note": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Write down what to do when an asset fails. Empty text without a link takes the note away */
+        put: operations["putAssetsIdNote"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/assets/{id}/owner": {
         parameters: {
             query?: never;
@@ -82,6 +150,75 @@ export interface paths {
         };
         /** What people changed, newest first */
         get: operations["getAudit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/bots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The programs that may ask */
+        get: operations["getBots"];
+        put?: never;
+        /** Add a program. Its token is only in this answer */
+        post: operations["postBots"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/bots/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove a program. Its token stops working at once */
+        delete: operations["deleteBotsId"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Everything that changed on the map, newest first */
+        get: operations["getChanges"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/changes/days": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How much changed on every day of the last five weeks */
+        get: operations["getChangesDays"];
         put?: never;
         post?: never;
         delete?: never;
@@ -124,6 +261,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/edges/batch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add several connections at once. All of them are saved, or none */
+        post: operations["postEdgesBatch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/edges/{id}": {
         parameters: {
             query?: never;
@@ -136,6 +290,23 @@ export interface paths {
         post?: never;
         /** Remove a connection that a person added */
         delete: operations["deleteEdgesId"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/export/{list}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A list as a CSV file */
+        get: operations["getExportList"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -194,6 +365,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/impact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What is affected when several assets fail at the same time */
+        get: operations["getImpact"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/ingest/snapshot": {
         parameters: {
             query?: never;
@@ -206,6 +394,24 @@ export interface paths {
         /** Send everything a collector can see. Only the token of a source works here */
         post: operations["postIngestSnapshot"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/missing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Everything that a source does not have any more */
+        get: operations["getMissing"];
+        put?: never;
+        post?: never;
+        /** Remove everything that has been gone for more than 7 days */
+        delete: operations["deleteMissing"];
         options?: never;
         head?: never;
         patch?: never;
@@ -269,7 +475,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Up to 20 teams and assets, each with the view to open */
+        /** Up to 20 teams and assets, each with the view to open. It also understands a line from an alert, and small mistakes */
         get: operations["getSearch"];
         put?: never;
         post?: never;
@@ -347,7 +553,8 @@ export interface paths {
         delete: operations["deleteSourcesId"];
         options?: never;
         head?: never;
-        patch?: never;
+        /** Give a source another name. Alerts and files find a cluster by it */
+        patch: operations["patchSourcesId"];
         trace?: never;
     };
     "/api/sources/{id}/collector.yaml": {
@@ -557,6 +764,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/unknown-calls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Software of which neither a source nor a person has said what it calls, the most important first */
+        get: operations["getUnknownCalls"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/unowned": {
         parameters: {
             query?: never;
@@ -643,6 +867,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/weak-spots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Groups that one failure takes down although others rely on them, the ones that hold up the most first */
+        get: operations["getWeakSpots"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -656,6 +897,8 @@ export interface components {
             group: components["schemas"]["GroupRef"];
         };
         AssetDetail: {
+            /** @description Host names and IP addresses. */
+            addresses: string[];
             /**
              * Format: int64
              * @description How many assets it stands for.
@@ -680,16 +923,26 @@ export interface components {
             };
             /** Format: date-time */
             lastSeenAt: string;
+            /**
+             * Format: int32
+             * @description How many of those are not there.
+             */
+            lost: number;
             /** Format: int32 */
             missingMembers: number;
             /** Format: date-time */
             missingSince?: string | null;
             name: string;
             namespace?: string | null;
-            /** @description What needs it. */
+            /** @description What needs it. At most 200. */
             neededBy: components["schemas"]["Connection"][];
-            /** @description What it needs. */
+            /** Format: int32 */
+            neededByTotal: number;
+            /** @description What it needs. At most 200. */
             needs: components["schemas"]["Connection"][];
+            /** Format: int32 */
+            needsTotal: number;
+            note?: components["schemas"]["Note"] | null;
             owner: components["schemas"]["Owner"];
             source: components["schemas"]["SourceRef"];
             /** Format: date-time */
@@ -702,6 +955,11 @@ export interface components {
             unit: components["schemas"]["Unit"];
             /** @description The team view that explains it best. */
             view: components["schemas"]["ViewRef"];
+            /**
+             * Format: int32
+             * @description How many members there should be, when its source says so.
+             */
+            wanted?: number | null;
         };
         Attention: {
             concern: components["schemas"]["Concern"];
@@ -738,18 +996,54 @@ export interface components {
             /** Format: int64 */
             total: number;
         };
+        BotInput: {
+            name: string;
+        };
+        BotItem: {
+            /** @description Who added it. */
+            by?: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            id: string;
+            /** Format: date-time */
+            lastUsedAt?: string | null;
+            name: string;
+        };
+        BotList: {
+            items: components["schemas"]["BotItem"][];
+        };
         /** @enum {string} */
         BuildingState: "normal" | "affected" | "selected";
+        /** @description Something that an asset may call. A person decides whether it does. */
+        CallClue: {
+            /** @description A source allows it. Anything else is only near by, or has a name that fits. */
+            allowed: boolean;
+            asset: components["schemas"]["GroupRef"];
+            /** @description Such as `TCP 5432`. */
+            over?: string | null;
+            /** @description Such as "Network policy allow-checkout allows it" or "The only Redis in shop". */
+            reason: string;
+        };
         CallTeam: {
+            /**
+             * Format: int64
+             * @description How many affected assets it owns.
+             */
+            assetCount: number;
             /** Format: int32 */
             distance: number;
             /**
              * Format: int32
-             * @description How many affected groups it owns. `groups` lists the nearest ones.
+             * @description How many affected things it owns. A workload and a Service with the same name next to it are one.
              */
             groupCount: number;
+            /** @description The nearest ones. */
             groups: components["schemas"]["GroupName"][];
             team?: components["schemas"]["TeamRef"] | null;
+        };
+        CallsInput: {
+            /** @description Whether petak knows everything it calls, even when that is nothing. */
+            known: boolean;
         };
         Change: {
             /** @description The asset to open. */
@@ -758,10 +1052,34 @@ export interface components {
             at: string;
             /** Format: int64 */
             id: number;
+            /**
+             * @description `asset_added`, `asset_missing`, `asset_returned`, `members_missing`, `edge_added`, `edge_missing`, or
+             *     `owner_changed`.
+             */
+            kind: string;
+            team?: components["schemas"]["TeamRef"] | null;
             /** @description Such as "payment started calling legacy-fraud-vm". */
             text: string;
             type: string;
             view: components["schemas"]["ViewRef"];
+        };
+        ChangeList: {
+            /** Format: int64 */
+            graphVersion: number;
+            /** @description Newest first. */
+            items: components["schemas"]["Change"][];
+            /**
+             * Format: int64
+             * @description Send it back as `cursor` for older ones.
+             */
+            next?: number | null;
+            /** Format: date-time */
+            syncedAt?: string | null;
+            /**
+             * Format: int64
+             * @description How many there are on all pages. petak forgets them after 90 days.
+             */
+            total: number;
         };
         CityBuilding: {
             /** Format: int64 */
@@ -793,11 +1111,13 @@ export interface components {
             teams: number;
         };
         CityLine: {
+            /** @description `to` needs `from` as well. */
+            both: boolean;
             /** Format: int32 */
             edges: number;
             /** @description `None` until someone has made a flow. */
             flowId?: string | null;
-            /** @description The IDs of two districts. */
+            /** @description The IDs of two districts. `from` needs `to`. */
             from: string;
             to: string;
         };
@@ -813,6 +1133,11 @@ export interface components {
             syncedAt?: string | null;
             /** Format: int32 */
             teams: number;
+            /**
+             * Format: int32
+             * @description Software of which nobody has said what it calls. A city without that has hardly any lines.
+             */
+            unknownCalls: number;
         };
         /** @description What a combined building opens. */
         Combined: {
@@ -843,6 +1168,9 @@ export interface components {
             over?: string | null;
             to: string;
         };
+        ConnectionInputs: {
+            items: components["schemas"]["ConnectionInput"][];
+        };
         /**
          * @description How a person describes a connection.
          * @enum {string}
@@ -850,6 +1178,23 @@ export interface components {
         ConnectionKind: "calls" | "uses" | "runs_on";
         Created: {
             id: string;
+        };
+        CreatedAll: {
+            /** @description In the order of the request. */
+            ids: string[];
+        };
+        /** @description The failure goes from one district to another. */
+        Crossing: {
+            /**
+             * Format: int32
+             * @description Steps from the nearest failure to where it leaves `from`.
+             */
+            distance: number;
+            /** @description The flows it follows. Empty when no flow uses these connections. */
+            flows: string[];
+            /** @description The ID of the team that it comes from, or `nobody`. */
+            from: string;
+            to: string;
         };
         CsvCheck: {
             /** @description Why the file cannot be imported at all yet. */
@@ -891,6 +1236,16 @@ export interface components {
              */
             row: number;
         };
+        DayOfChanges: {
+            /** Format: int64 */
+            changes: number;
+            /** @description Such as `2026-12-24`. */
+            day: string;
+        };
+        DaysOfChanges: {
+            /** @description The oldest first. Days without a change are left out. */
+            items: components["schemas"]["DayOfChanges"][];
+        };
         /** @enum {string} */
         DistrictKind: "team" | "others" | "nobody";
         ErrorBody: {
@@ -900,6 +1255,11 @@ export interface components {
             /** @description Plain words, safe to show. */
             message: string;
         };
+        /**
+         * @description How the results belong to the text.
+         * @enum {string}
+         */
+        Fit: "words" | "named" | "similar";
         FlowInput: {
             /**
              * Format: int32
@@ -1002,6 +1362,7 @@ export interface components {
             /** Format: date-time */
             missingSince?: string | null;
             name: string;
+            namespace?: string | null;
             team?: components["schemas"]["TeamRef"] | null;
             /** @description An ID from the technology list, when it is known. */
             technology?: string | null;
@@ -1009,6 +1370,25 @@ export interface components {
             type: string;
             typeName: string;
             unit: components["schemas"]["Unit"];
+            /** @description Where it is, when others have the same name: its namespace, its source, or both. */
+            within?: string | null;
+        };
+        /** @description How far the failure reaches into one district of the city. */
+        HitDistrict: {
+            /**
+             * Format: int64
+             * @description How many of its assets are affected.
+             */
+            assets: number;
+            /**
+             * Format: int32
+             * @description Steps from the nearest failure.
+             */
+            distance: number;
+            /** @description The ID of the team, or `nobody`. */
+            id: string;
+            /** @description The types of everything that is affected in it. */
+            types: string[];
         };
         HomePage: {
             /** Format: int64 */
@@ -1021,6 +1401,11 @@ export interface components {
             graphVersion: number;
             /** Format: date-time */
             syncedAt?: string | null;
+            /**
+             * Format: int32
+             * @description Software of which nobody has said what it calls.
+             */
+            unknownCalls: number;
         };
         /** @enum {string} */
         KindOfSource: "kubernetes" | "csv";
@@ -1034,6 +1419,11 @@ export interface components {
             /** Format: date-time */
             firstSeenAt: string;
             id: string;
+            /**
+             * Format: date-time
+             * @description The last sync that saw it. After a partial sync, that can be an older one.
+             */
+            lastSeenAt: string;
             /** Format: date-time */
             missingSince?: string | null;
             name: string;
@@ -1051,6 +1441,11 @@ export interface components {
             items: components["schemas"]["Member"][];
             next?: string | null;
             previous?: string | null;
+            /**
+             * Format: int32
+             * @description How many are left out, because others have taken their place or because they are not needed any more.
+             */
+            replaced: number;
             /** Format: date-time */
             syncedAt?: string | null;
             /**
@@ -1058,6 +1453,33 @@ export interface components {
              * @description How many members fit the filter.
              */
             total: number;
+        };
+        MissingItem: {
+            group: components["schemas"]["GroupRef"];
+            /** @description The name of its source. */
+            source: string;
+            view: components["schemas"]["ViewRef"];
+        };
+        MissingList: {
+            /** Format: int64 */
+            graphVersion: number;
+            /** @description The ones that vanished last come first. */
+            items: components["schemas"]["MissingItem"][];
+            /**
+             * Format: int64
+             * @description How many have been gone for more than 7 days.
+             */
+            long: number;
+            next?: string | null;
+            /** Format: date-time */
+            syncedAt?: string | null;
+            /** Format: int64 */
+            total: number;
+        };
+        NewBot: {
+            id: string;
+            /** @description Shown once, and never again. */
+            token: string;
         };
         NewOwner: {
             /** @description `None` forgets the choice, and the rules apply again. */
@@ -1078,6 +1500,23 @@ export interface components {
             password: string;
             role: components["schemas"]["Role"];
         };
+        /** @description What people wrote down about an asset: what to do when it fails, and where to read more. */
+        Note: {
+            /** Format: date-time */
+            at: string;
+            /** @description Who wrote it last. `None` when that person was removed. */
+            by?: string | null;
+            /** @description Always `http` or `https`. */
+            link?: string | null;
+            /** @description Can be empty when there is only a link. */
+            text: string;
+        };
+        NoteInput: {
+            /** @description An `http` or `https` address, without a password. */
+            link?: string | null;
+            /** @description Up to 2,000 characters. */
+            text?: string;
+        };
         /** @description Who owns an asset, and why. */
         Owner: {
             /** @description `manual`, `source`, `rule`, or `parent`. */
@@ -1091,7 +1530,7 @@ export interface components {
             teamId?: string | null;
         };
         OwnerChoices: {
-            /** @description At most 200. */
+            /** @description At most 1,000. */
             items: components["schemas"]["OwnerChoice"][];
         };
         /** @description One page of a list, with the graph it comes from. */
@@ -1107,6 +1546,28 @@ export interface components {
                 /** Format: int32 */
                 holdsGroups: number;
             })[];
+            /** @description Send it back as `cursor` for the next page. */
+            next?: string | null;
+            /** Format: date-time */
+            syncedAt?: string | null;
+            /** Format: int64 */
+            total: number;
+        };
+        /** @description One page of a list, with the graph it comes from. */
+        Page_WeakSpotItem: {
+            /** Format: int64 */
+            graphVersion: number;
+            items: {
+                group: components["schemas"]["GroupRef"];
+                /** Format: int64 */
+                holdsAssets: number;
+                /** Format: int32 */
+                holdsGroups: number;
+                host?: components["schemas"]["GroupRef"] | null;
+                /** @description Why one failure is enough, such as "There is only one" or "All 4 pods run on node-03". */
+                reason: string;
+                view: components["schemas"]["ViewRef"];
+            }[];
             /** @description Send it back as `cursor` for the next page. */
             next?: string | null;
             /** Format: date-time */
@@ -1154,6 +1615,10 @@ export interface components {
             problems: string[];
             /** Format: int32 */
             seen: number;
+        };
+        Removed: {
+            /** Format: int64 */
+            groups: number;
         };
         /** @enum {string} */
         Role: "viewer" | "editor" | "admin";
@@ -1230,9 +1695,12 @@ export interface components {
             view: components["schemas"]["ViewRef"];
         };
         SearchResults: {
+            fit: components["schemas"]["Fit"];
             /** Format: int64 */
             graphVersion: number;
             items: components["schemas"]["SearchItem"][];
+            /** @description The ID of the group that the text can only mean. A link in an alert opens it right away. */
+            only?: string | null;
             /** Format: date-time */
             syncedAt?: string | null;
         };
@@ -1264,9 +1732,17 @@ export interface components {
             kind: components["schemas"]["KindOfSource"];
             lastRun?: components["schemas"]["SyncRun"] | null;
             name: string;
+            /**
+             * Format: date-time
+             * @description Set when a collector used to send all the time and has stopped. It says when the last sync finished.
+             */
+            quietSince?: string | null;
         };
         SourceList: {
             items: components["schemas"]["SourceItem"][];
+        };
+        SourceName: {
+            name: string;
         };
         SourceRef: {
             id: string;
@@ -1291,6 +1767,21 @@ export interface components {
             /** @description The clue in plain words, such as "Only payment calls it". */
             reason: string;
             team: components["schemas"]["TeamRef"];
+        };
+        Suspect: components["schemas"]["Change"] & {
+            /**
+             * Format: int32
+             * @description Steps from the asset to where this happened. Zero is the asset itself.
+             */
+            distance: number;
+        };
+        Suspects: {
+            /** Format: int64 */
+            graphVersion: number;
+            /** @description Newest first. At most 20, from the last 7 days. */
+            items: components["schemas"]["Suspect"][];
+            /** Format: date-time */
+            syncedAt?: string | null;
         };
         SyncRun: {
             /** Format: int32 */
@@ -1329,6 +1820,7 @@ export interface components {
              * @description How many assets are connected in this direction.
              */
             connected: number;
+            fit: components["schemas"]["Fit"];
             /** Format: int64 */
             graphVersion: number;
             /** @description Connected assets first, nearest first. At most 20. */
@@ -1344,6 +1836,8 @@ export interface components {
         TeamInput: {
             /** @description Where to reach the team, such as `#team-payment`. */
             channel?: string | null;
+            /** @description Where a click on that leads: an `http` or `https` address, without a password. */
+            link?: string | null;
             name: string;
         };
         TeamItem: {
@@ -1353,6 +1847,7 @@ export interface components {
             /** Format: int32 */
             groups: number;
             id: string;
+            link?: string | null;
             name: string;
         };
         TeamList: {
@@ -1362,6 +1857,8 @@ export interface components {
             /** @description Where to reach the team, such as `#team-payment`. */
             channel?: string | null;
             id: string;
+            /** @description Where a click on that leads. */
+            link?: string | null;
             name: string;
         };
         TeamView: {
@@ -1379,10 +1876,56 @@ export interface components {
             syncedAt?: string | null;
             team?: components["schemas"]["TeamRef"] | null;
         };
+        Together: {
+            /** Format: int64 */
+            assetCount: number;
+            /** @description What fails. */
+            assets: components["schemas"]["GroupRef"][];
+            /** @description How it spreads from district to district, nearest first. */
+            crossings: components["schemas"]["Crossing"][];
+            districts: components["schemas"]["HitDistrict"][];
+            /** Format: int64 */
+            graphVersion: number;
+            /** Format: int32 */
+            groupCount: number;
+            /** @description Nearest first. At most 2,000, but the counts are always complete. */
+            groups: components["schemas"]["AffectedGroup"][];
+            /** @description Groups that lose some members but are not affected. */
+            partlyHosted: components["schemas"]["Partly"][];
+            /** Format: date-time */
+            syncedAt?: string | null;
+            /** @description The teams to tell, nearest first. */
+            teams: components["schemas"]["CallTeam"][];
+        };
         /** @description What one member of a group is called. */
         Unit: {
             many: string;
             one: string;
+        };
+        UnknownCalls: {
+            /** Format: int64 */
+            graphVersion: number;
+            items: components["schemas"]["UnknownCallsItem"][];
+            next?: string | null;
+            /**
+             * Format: int64
+             * @description How much software there is.
+             */
+            software: number;
+            /** Format: date-time */
+            syncedAt?: string | null;
+            /**
+             * Format: int64
+             * @description How many of them nobody has described yet.
+             */
+            total: number;
+        };
+        UnknownCallsItem: {
+            /** @description The best first. At most 8. */
+            clues: components["schemas"]["CallClue"][];
+            group: components["schemas"]["GroupRef"];
+            /** Format: int64 */
+            holdsAssets: number;
         };
         UnownedItem: {
             group: components["schemas"]["GroupRef"];
@@ -1394,6 +1937,8 @@ export interface components {
             /** Format: int32 */
             holdsGroups: number;
             suggestion?: components["schemas"]["Suggested"] | null;
+            /** @description What belongs to it and has no owner either, such as the Service in front of a workload. Give them the same one. */
+            with: components["schemas"]["GroupRef"][];
         };
         UnownedList: {
             /**
@@ -1410,7 +1955,7 @@ export interface components {
             syncedAt?: string | null;
             /**
              * Format: int64
-             * @description How many groups without an owner fit the filter.
+             * @description How many of them fit the filter. An application counts once, with everything that belongs to it.
              */
             total: number;
         };
@@ -1462,6 +2007,13 @@ export interface components {
             type: string;
             typeName: string;
             unit: components["schemas"]["Unit"];
+            /**
+             * @description On a map with little room, a workload also stands for what belongs to it, such as the Service with the same name.
+             *     These are the names of the types, each one once.
+             */
+            with: string[];
+            /** @description Where it is, when another building on this map has the same name. */
+            within?: string | null;
         };
         ViewDistrict: {
             /** @description The ID of the team, or `nobody`. */
@@ -1502,6 +2054,17 @@ export interface components {
             /** @description `None` is the view of everything without an owner. */
             teamId?: string | null;
         };
+        WeakSpotItem: {
+            group: components["schemas"]["GroupRef"];
+            /** Format: int64 */
+            holdsAssets: number;
+            /** Format: int32 */
+            holdsGroups: number;
+            host?: components["schemas"]["GroupRef"] | null;
+            /** @description Why one failure is enough, such as "There is only one" or "All 4 pods run on node-03". */
+            reason: string;
+            view: components["schemas"]["ViewRef"];
+        };
     };
     responses: never;
     parameters: never;
@@ -1511,6 +2074,64 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    getAsk: {
+        parameters: {
+            query: {
+                /** @description What fails: a name, a pod, an address, or the line of an alert that names one of them. */
+                q: string;
+                /** @description `text` for people, and `json` for programs. */
+                form?: "text" | "json";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The same words as `petak impact` prints */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Nothing has this name, or several things do. It says what to try */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     getAssetsId: {
         parameters: {
             query?: never;
@@ -1556,6 +2177,66 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    putAssetsIdCalls: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CallsInput"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    getAssetsIdChanges: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Suspects"];
+                };
             };
             404: {
                 headers: {
@@ -1640,6 +2321,45 @@ export interface operations {
             };
         };
     };
+    putAssetsIdNote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoteInput"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     putAssetsIdOwner: {
         parameters: {
             query?: never;
@@ -1689,6 +2409,171 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AuditList"];
+                };
+            };
+        };
+    };
+    getBots: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotList"];
+                };
+            };
+        };
+    };
+    postBots: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BotInput"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewBot"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    deleteBotsId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    getChanges: {
+        parameters: {
+            query?: {
+                /** @description Words in the name of an asset. */
+                q?: string;
+                /** @description The ID of a team, or `nobody` for everything without an owner. */
+                team?: string;
+                /** @description Only from this moment on. */
+                from?: string;
+                /** @description Only before this moment. */
+                to?: string;
+                cursor?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangeList"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    getChangesDays: {
+        parameters: {
+            query?: {
+                /** @description Words in the name of an asset. */
+                q?: string;
+                /** @description The ID of a team, or `nobody` for everything without an owner. */
+                team?: string;
+                /** @description How many minutes the clock of the reader is ahead of UTC. Their days are not the days of the server. */
+                ahead?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DaysOfChanges"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
         };
@@ -1759,6 +2644,53 @@ export interface operations {
             };
         };
     };
+    postEdgesBatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectionInputs"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatedAll"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     deleteEdgesId: {
         parameters: {
             query?: never;
@@ -1777,6 +2709,55 @@ export interface operations {
                 content?: never;
             };
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    getExportList: {
+        parameters: {
+            query?: {
+                /** @description The IDs of assets, separated by commas. */
+                assets?: string;
+                /** @description The ID of a team, or `nobody` for everything without an owner. */
+                team?: string;
+                /** @description Words that every row has to fit, as in the list on the page. */
+                q?: string;
+                /** @description Only changes from this moment on. */
+                from?: string;
+                /** @description Only changes before this moment. */
+                to?: string;
+            };
+            header?: never;
+            path: {
+                /** @description `impact`, `members`, `groups`, `unowned`, `weak-spots`, or `changes` */
+                list: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1945,6 +2926,44 @@ export interface operations {
             };
         };
     };
+    getImpact: {
+        parameters: {
+            query: {
+                /** @description The IDs of everything that fails, separated by commas. At most 50. */
+                assets: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Together"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     postIngestSnapshot: {
         parameters: {
             query?: never;
@@ -2005,6 +3024,49 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    getMissing: {
+        parameters: {
+            query?: {
+                /** @description Only items that hold every word. */
+                q?: string;
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MissingList"];
+                };
+            };
+        };
+    };
+    deleteMissing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Removed"];
                 };
             };
         };
@@ -2240,6 +3302,14 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
         };
     };
     getSources: {
@@ -2318,6 +3388,53 @@ export interface operations {
                 content?: never;
             };
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    patchSourcesId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SourceName"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2833,6 +3950,38 @@ export interface operations {
             };
         };
     };
+    getUnknownCalls: {
+        parameters: {
+            query?: {
+                /** @description The ID of a team, or `nobody` for everything without an owner. */
+                team?: string;
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnknownCalls"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     getUnowned: {
         parameters: {
             query?: {
@@ -3024,6 +4173,38 @@ export interface operations {
                 };
             };
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    getWeakSpots: {
+        parameters: {
+            query?: {
+                /** @description The ID of a team, or `nobody` for everything without an owner. */
+                team?: string;
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_WeakSpotItem"];
+                };
+            };
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
