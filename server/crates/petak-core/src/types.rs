@@ -94,6 +94,19 @@ impl AssetType {
         }
     }
 
+    /// What Kubernetes calls it, when it is something in a cluster.
+    pub fn kubernetes_kind(&self) -> Option<&'static str> {
+        match self {
+            AssetType::Known(known) => known.kubernetes_kind(),
+            AssetType::Unknown { .. } => None,
+        }
+    }
+
+    /// A pod that nothing starts again, or a Job. Most of them do one thing and go away for good.
+    pub const fn is_task(&self) -> bool {
+        matches!(self, AssetType::Known(KnownType::Pod | KnownType::Job))
+    }
+
     /// Its members are pods. Kubernetes cannot tell what such a group calls.
     pub fn is_workload(&self) -> bool {
         self.unit().0 == "pod"
@@ -110,6 +123,7 @@ impl AssetType {
                 | KnownType::Job
                 | KnownType::Cronjob,
             ) => ("pod", "pods"),
+            AssetType::Known(KnownType::PersistentVolumeClaim) => ("claim", "claims"),
             AssetType::Known(known) => known.shape().unit(),
             AssetType::Unknown { .. } => ("asset", "assets"),
         }

@@ -34,4 +34,4 @@ macro_rules! ids {
     )+};
 }
 
-ids!(AssetId, EdgeId, FlowId, RuleId, SourceId, TeamId, UserId,);
+ids!(AssetId, BotId, EdgeId, FlowId, RuleId, SourceId, TeamId, UserId,);

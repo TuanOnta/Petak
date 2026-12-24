@@ -10,7 +10,8 @@ use crate::{
 
 /// A label must be on this many groups before it says something about teams.
 const LABEL_IS_COMMON: usize = 5;
-const TEAM_LABELS: [&str; 2] = ["team", "owner"];
+/// The labels of a group itself come first, and then the ones of its namespace.
+const TEAM_LABELS: [&str; 4] = ["team", "owner", "namespace/team", "namespace/owner"];
 const SYSTEM_NAMESPACES: [&str; 3] = ["kube-node-lease", "kube-public", "kube-system"];
 const PLATFORM: &str = "Platform";
 
@@ -118,9 +119,10 @@ pub struct Draft {
 /// Drafts rules from labels and namespaces, for the groups that no source and no person gave an owner.
 pub fn draft(groups: &[Subject]) -> Vec<Draft> {
     let mut drafts: Vec<Draft> = Vec::new();
+    let mut left: Vec<&Subject> = groups.iter().collect();
     for key in TEAM_LABELS {
         let mut values: BTreeMap<&str, usize> = BTreeMap::new();
-        for value in groups.iter().filter_map(|group| group.labels.get(key)).filter(|value| !value.trim().is_empty()) {
+        for value in left.iter().filter_map(|group| group.labels.get(key)).filter(|value| !value.trim().is_empty()) {
             *values.entry(value).or_default() += 1;
         }
         if values.values().sum::<usize>() < LABEL_IS_COMMON {
@@ -133,10 +135,10 @@ pub fn draft(groups: &[Subject]) -> Vec<Draft> {
             patterns: vec![value.to_owned()],
             team: text::title(value),
         }));
+        // An empty value names no team, so such a group still waits for one.
+        left.retain(|group| group.labels.get(key).is_none_or(|value| value.trim().is_empty()));
     }
 
-    let left: Vec<&Subject> =
-        groups.iter().filter(|group| !drafts.iter().any(|draft| fits(&draft.field, &draft.patterns, group))).collect();
     let mut teams: HashMap<&str, (usize, BTreeSet<&str>)> = HashMap::new();
     let mut system: BTreeSet<&str> = BTreeSet::new();
     for namespace in left.iter().filter_map(|group| group.namespace.as_deref()) {
@@ -249,6 +251,18 @@ mod tests {
         .map(|(field, patterns, to)| {
             (field.to_owned(), patterns.into_iter().map(str::to_owned).collect::<Vec<_>>(), to.to_owned())
         });
+        assert_eq!(drafts, expected);
+    }
+
+    #[test]
+    fn the_label_of_a_namespace_names_the_team_when_the_group_does_not() {
+        let place = ("namespace/team", "web");
+        let mut groups: Vec<Subject> = (0..6).map(|n| subject(&format!("m{n}"), Some("a-1"), &[place])).collect();
+        groups.extend((0..5).map(|n| subject(&format!("own-{n}"), Some("a-1"), &[place, ("team", "mobile")])));
+        groups.push(subject("other", Some("b-1"), &[("namespace/owner", "")]));
+        let drafts: Vec<(Field, String)> = draft(&groups).into_iter().map(|draft| (draft.field, draft.team)).collect();
+        let label = |key: &str, team: &str| (Field::Label { key: key.to_owned() }, team.to_owned());
+        let expected = [label("team", "Mobile"), label("namespace/team", "Web"), (Field::Namespace, "B".to_owned())];
         assert_eq!(drafts, expected);
     }
 

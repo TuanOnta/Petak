@@ -1,8 +1,11 @@
 //! If this asset fails, what is affected?
 
-use std::{collections::BTreeMap, thread};
+use std::{
+    collections::{BTreeMap, BTreeSet, HashMap},
+    thread,
+};
 
-use crate::graph::{Graph, Ix, TeamIx};
+use crate::graph::{FlowIx, Graph, Ix, TeamIx};
 
 /// Where the failure starts.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -27,6 +30,7 @@ pub struct AffectedTeam {
     /// `None` means that these groups have no owner, so there is nobody to call.
     pub team: Option<TeamIx>,
     pub distance: u32,
+    pub assets: u64,
     /// Nearest first.
     pub groups: Vec<Ix>,
 }
@@ -37,6 +41,18 @@ pub struct PartlyHosted {
     pub group: Ix,
     pub lost: u32,
     pub members: u32,
+}
+
+/// The failure goes from one team to another: something that `to` runs needs something of `from`, and both are hit.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Crossing {
+    /// `None` means no owner.
+    pub from: Option<TeamIx>,
+    pub to: Option<TeamIx>,
+    /// Steps from the start to where it leaves `from`.
+    pub distance: u32,
+    /// The flows it follows, sorted. None when no flow uses these connections.
+    pub flows: Vec<FlowIx>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -92,12 +108,15 @@ impl<'g> Walker<'g> {
         }
     }
 
-    /// Everything that is affected, nearest first. The start is not part of it.
-    pub fn walk(&mut self, start: Start) -> &[Affected] {
-        let graph = self.graph;
+    fn begin(&mut self) {
         self.turn += 1;
         self.found.clear();
         self.losers.clear();
+    }
+
+    /// Everything that is affected, nearest first. The start is not part of it.
+    pub fn walk(&mut self, start: Start) -> &[Affected] {
+        self.begin();
         let skip = match start {
             Start::Group(group) => {
                 self.visit(group, 0);
@@ -109,6 +128,22 @@ impl<'g> Walker<'g> {
             }
             Start::Member { last: false, .. } => 0,
         };
+        self.spread(skip)
+    }
+
+    /// Everything that is affected when all of these fail at the same time, nearest first. They are not part of it
+    /// themselves, even when one of them relies on another.
+    pub fn walk_all(&mut self, starts: &[Ix]) -> &[Affected] {
+        self.begin();
+        for start in starts {
+            self.visit(*start, 0);
+        }
+        self.spread(self.found.len())
+    }
+
+    /// Follows the failure from what was found so far. The first `skip` groups are where it starts.
+    fn spread(&mut self, skip: usize) -> &[Affected] {
+        let graph = self.graph;
         let mut next = 0;
         while let Some(Affected { group, distance }) = self.found.get(next).copied() {
             next += 1;
@@ -152,8 +187,18 @@ impl<'g> Walker<'g> {
     }
 
     pub fn impact(&mut self, start: Start) -> Impact {
+        let groups = self.walk(start).to_vec();
+        self.sum_up(groups)
+    }
+
+    /// What is affected when all of these fail at the same time.
+    pub fn impact_of_all(&mut self, starts: &[Ix]) -> Impact {
+        let groups = self.walk_all(starts).to_vec();
+        self.sum_up(groups)
+    }
+
+    fn sum_up(&self, mut groups: Vec<Affected>) -> Impact {
         let graph = self.graph;
-        let mut groups = self.walk(start).to_vec();
         groups.sort_unstable_by_key(|affected| (affected.distance, affected.group));
 
         let mut teams: BTreeMap<Option<TeamIx>, AffectedTeam> = BTreeMap::new();
@@ -161,11 +206,14 @@ impl<'g> Walker<'g> {
         for affected in &groups {
             let Some(group) = graph.group(affected.group) else { continue };
             asset_count += group.assets();
-            teams
-                .entry(group.team)
-                .or_insert_with(|| AffectedTeam { team: group.team, distance: affected.distance, groups: Vec::new() })
-                .groups
-                .push(affected.group);
+            let team = teams.entry(group.team).or_insert_with(|| AffectedTeam {
+                team: group.team,
+                distance: affected.distance,
+                assets: 0,
+                groups: Vec::new(),
+            });
+            team.assets += group.assets();
+            team.groups.push(affected.group);
         }
         let mut teams: Vec<AffectedTeam> = teams.into_values().collect();
         teams.sort_by_key(|team| (team.team.is_none(), team.distance, usize::MAX - team.groups.len(), team.team));
@@ -188,6 +236,46 @@ impl<'g> Walker<'g> {
 impl Graph {
     pub fn impact(&self, start: Start) -> Impact {
         Walker::new(self).impact(start)
+    }
+
+    /// What is affected when all of these fail at the same time.
+    pub fn impact_of_all(&self, starts: &[Ix]) -> Impact {
+        Walker::new(self).impact_of_all(starts)
+    }
+
+    /// How this impact spreads from team to team, nearest first. When several flows use the same connections, and one
+    /// of them ends at what fails, then only that one carries the failure.
+    pub fn crossings(&self, starts: &[Ix], impact: &Impact) -> Vec<Crossing> {
+        let hit: HashMap<Ix, u32> = impact
+            .groups
+            .iter()
+            .map(|affected| (affected.group, affected.distance))
+            .chain(starts.iter().map(|start| (*start, 0)))
+            .collect();
+        let ending: BTreeSet<FlowIx> =
+            starts.iter().flat_map(|start| self.needed_by(*start)).flat_map(|link| link.flows()).collect();
+        let mut found: BTreeMap<(Option<TeamIx>, Option<TeamIx>), Crossing> = BTreeMap::new();
+        for affected in &impact.groups {
+            for link in self.needs(affected.group).filter(|link| link.carries()) {
+                let (Some(distance), Some(needed)) = (hit.get(&link.to), self.group(link.to)) else { continue };
+                let Some(caller) = self.group(link.from).filter(|caller| caller.team != needed.team) else { continue };
+                let (from, to) = (needed.team, caller.team);
+                let crossing =
+                    found.entry((from, to)).or_insert(Crossing { from, to, distance: *distance, flows: Vec::new() });
+                crossing.distance = crossing.distance.min(*distance);
+                crossing.flows.extend(link.flows());
+            }
+        }
+        let mut crossings: Vec<Crossing> = found.into_values().collect();
+        for crossing in &mut crossings {
+            crossing.flows.sort_unstable();
+            crossing.flows.dedup();
+            if crossing.flows.iter().any(|flow| ending.contains(flow)) {
+                crossing.flows.retain(|flow| ending.contains(flow));
+            }
+        }
+        crossings.sort_by_key(|crossing| crossing.distance);
+        crossings
     }
 
     /// What every group holds up, in the order of the groups.

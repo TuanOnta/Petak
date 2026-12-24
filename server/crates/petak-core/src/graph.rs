@@ -3,12 +3,13 @@
 //! Groups are sorted by name, so comparing two indexes compares two names. That keeps every
 //! answer in the same order between requests without comparing text.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use time::OffsetDateTime;
 
 use crate::{
-    ids::{AssetId, EdgeId, FlowId, TeamId},
+    ids::{AssetId, EdgeId, FlowId, SourceId, TeamId},
+    snapshot::Wanted,
     types::{AssetType, EdgeKind, KnownType, Technology},
 };
 
@@ -35,7 +36,16 @@ pub struct TeamInput {
     pub id: TeamId,
     pub name: String,
     pub channel: Option<String>,
+    pub link: Option<String>,
     pub city_slot: Option<u32>,
+}
+
+#[derive(Clone, Debug)]
+pub struct SourceInput {
+    pub id: SourceId,
+    pub name: String,
+    /// It is a Kubernetes cluster, and not a file.
+    pub is_cluster: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -48,6 +58,7 @@ pub struct FlowInput {
 #[derive(Clone, Debug)]
 pub struct GroupInput {
     pub id: AssetId,
+    pub source: SourceId,
     pub name: String,
     pub asset_type: AssetType,
     pub technology: Option<Technology>,
@@ -61,6 +72,12 @@ pub struct GroupInput {
     pub apps: Vec<String>,
     /// The value of the `app.kubernetes.io/part-of` label.
     pub part_of: Option<String>,
+    /// Somebody has said that petak knows everything it calls.
+    pub calls_known: bool,
+    /// Host names and IP addresses, in lower case.
+    pub addresses: Vec<String>,
+    /// How many members there should be.
+    pub wanted: Wanted,
 }
 
 /// An edge between two groups that is not missing.
@@ -83,6 +100,7 @@ pub struct HostingInput {
 
 #[derive(Clone, Debug, Default)]
 pub struct GraphInput {
+    pub sources: Vec<SourceInput>,
     pub teams: Vec<TeamInput>,
     pub flows: Vec<FlowInput>,
     pub groups: Vec<GroupInput>,
@@ -95,13 +113,28 @@ pub struct Team {
     pub id: TeamId,
     pub name: Box<str>,
     pub channel: Option<Box<str>>,
+    /// Where a click on the channel leads.
+    pub link: Option<Box<str>>,
     pub city_slot: Option<u32>,
 }
 
 impl From<TeamInput> for Team {
     fn from(team: TeamInput) -> Self {
-        Self { id: team.id, name: team.name.into(), channel: team.channel.map(Into::into), city_slot: team.city_slot }
+        Self {
+            id: team.id,
+            name: team.name.into(),
+            channel: team.channel.map(Into::into),
+            link: team.link.map(Into::into),
+            city_slot: team.city_slot,
+        }
     }
+}
+
+#[derive(Clone, Debug)]
+pub struct Source {
+    pub id: SourceId,
+    pub name: Box<str>,
+    pub is_cluster: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -114,6 +147,7 @@ pub struct Flow {
 #[derive(Clone, Debug)]
 pub struct Group {
     pub id: AssetId,
+    pub source: SourceId,
     pub name: Box<str>,
     pub asset_type: AssetType,
     pub technology: Option<Technology>,
@@ -124,6 +158,9 @@ pub struct Group {
     pub missing_since: Option<OffsetDateTime>,
     pub apps: Box<[Box<str>]>,
     pub part_of: Option<Box<str>>,
+    pub calls_known: bool,
+    pub addresses: Box<[Box<str>]>,
+    pub wanted: Wanted,
 }
 
 impl Group {
@@ -187,6 +224,13 @@ pub(crate) struct Hosting {
     hosts: Box<[Ix]>,
 }
 
+impl Hosting {
+    /// Nearly always it is one.
+    pub fn hosts(&self) -> &[Ix] {
+        &self.hosts
+    }
+}
+
 /// Lists of numbers, one list per group, in one array.
 #[derive(Clone, Debug, Default)]
 struct Lists {
@@ -228,6 +272,8 @@ fn owned(teams: usize, owners: impl Iterator<Item = Option<TeamIx>>) -> Lists {
 
 #[derive(Clone, Debug, Default)]
 pub struct Graph {
+    /// Sorted by name. There are only a few.
+    sources: Vec<Source>,
     teams: Vec<Team>,
     flows: Vec<Flow>,
     groups: Vec<Group>,
@@ -248,24 +294,26 @@ pub struct Graph {
 
 impl Graph {
     pub fn build(input: GraphInput) -> Self {
-        let GraphInput { mut teams, mut flows, mut groups, edges, hostings } = input;
+        let GraphInput { mut sources, mut teams, mut flows, mut groups, edges, hostings } = input;
 
+        sources.sort_by_cached_key(|one| (one.name.to_lowercase(), one.id));
         teams.sort_by_cached_key(|one| (one.name.to_lowercase(), one.id));
         let team_by_id: HashMap<TeamId, TeamIx> =
             (0..).map(TeamIx).zip(&teams).map(|(ix, team)| (team.id, ix)).collect();
         flows.sort_by_cached_key(|one| (one.name.to_lowercase(), one.id));
         let flow_by_id: HashMap<FlowId, FlowIx> =
             (0..).map(FlowIx).zip(&flows).map(|(ix, flow)| (flow.id, ix)).collect();
-        groups.sort_by(|a, b| (&a.name, a.id).cmp(&(&b.name, b.id)));
+        // Equal names are normal. IDs are different in every database, so they decide last.
+        let source_of = |group: &GroupInput| sources.iter().position(|source| source.id == group.source);
+        groups.sort_by(|a, b| {
+            (&a.name, &a.namespace)
+                .cmp(&(&b.name, &b.namespace))
+                .then_with(|| source_of(a).cmp(&source_of(b)))
+                .then_with(|| (a.asset_type.id(), a.id).cmp(&(b.asset_type.id(), b.id)))
+        });
         let by_id: HashMap<AssetId, Ix> = (0..).map(Ix).zip(&groups).map(|(ix, group)| (group.id, ix)).collect();
 
         let links = Self::link(&by_id, &flow_by_id, edges);
-        let mut out: Vec<(u32, u32)> = (0..).zip(&links).map(|(at, link)| (link.from.0, at)).collect();
-        out.sort_unstable();
-        // Sorted by caller, because links are sorted by caller too.
-        let mut inc: Vec<(u32, u32)> = (0..).zip(&links).map(|(at, link)| (link.to.0, at)).collect();
-        inc.sort_unstable();
-
         let hostings: Vec<Hosting> = hostings
             .into_iter()
             .filter_map(|hosting| {
@@ -283,16 +331,17 @@ impl Graph {
         let owned = owned(teams.len(), groups.iter().map(owner_of));
 
         let size = groups.len();
-        Self {
-            carries: links.iter().map(Link::carries).collect(),
-            out: Lists::new(size, &out),
-            inc: Lists::new(size, &inc),
+        let mut graph = Self {
+            carries: Vec::new(),
+            out: Lists::default(),
+            inc: Lists::default(),
             on_host: Lists::new(size, &on_host),
             owned,
             groups: groups
                 .into_iter()
                 .map(|group| Group {
                     id: group.id,
+                    source: group.source,
                     name: group.name.into(),
                     asset_type: group.asset_type,
                     technology: group.technology,
@@ -303,7 +352,14 @@ impl Graph {
                     missing_since: group.missing_since,
                     apps: group.apps.into_iter().map(Into::into).collect(),
                     part_of: group.part_of.map(Into::into),
+                    calls_known: group.calls_known,
+                    addresses: group.addresses.into_iter().map(Into::into).collect(),
+                    wanted: group.wanted,
                 })
+                .collect(),
+            sources: sources
+                .into_iter()
+                .map(|source| Source { id: source.id, name: source.name.into(), is_cluster: source.is_cluster })
                 .collect(),
             teams: teams.into_iter().map(Team::from).collect(),
             flows: flows
@@ -314,7 +370,21 @@ impl Graph {
             team_by_id,
             links,
             hostings,
-        }
+        };
+        graph.wire();
+        graph
+    }
+
+    /// Works out what follows from the links.
+    fn wire(&mut self) {
+        let mut out: Vec<(u32, u32)> = (0..).zip(&self.links).map(|(at, link)| (link.from.0, at)).collect();
+        out.sort_unstable();
+        // Sorted by caller, because links are sorted by caller too.
+        let mut inc: Vec<(u32, u32)> = (0..).zip(&self.links).map(|(at, link)| (link.to.0, at)).collect();
+        inc.sort_unstable();
+        self.carries = self.links.iter().map(Link::carries).collect();
+        self.out = Lists::new(self.groups.len(), &out);
+        self.inc = Lists::new(self.groups.len(), &inc);
     }
 
     /// The same graph with other teams and other owners, to try something before it is saved.
@@ -329,6 +399,60 @@ impl Graph {
         graph.owned = owned(teams.len(), graph.groups.iter().map(|group| group.team));
         graph.team_by_id = team_by_id;
         graph.teams = teams.into_iter().map(Team::from).collect();
+        graph
+    }
+
+    /// The same graph after a few groups got another owner.
+    pub fn with_some_owners(&self, changed: &[(AssetId, Option<TeamId>)]) -> Self {
+        let mut graph = self.clone();
+        for (asset, team) in changed {
+            let team = team.and_then(|team| graph.find_team(team));
+            if let Some(group) = graph.find(*asset).and_then(|ix| graph.groups.get_mut(ix.at())) {
+                group.team = team;
+            }
+        }
+        graph.owned = owned(graph.teams.len(), graph.groups.iter().map(|group| group.team));
+        graph
+    }
+
+    /// The same graph after somebody has added and removed a few connections.
+    pub fn with_edges(&self, added: &[EdgeInput], removed: &[EdgeId]) -> Self {
+        let mut graph = self.clone();
+        for link in &mut graph.links {
+            if link.edges.iter().any(|edge| removed.contains(&edge.id)) {
+                link.edges = link.edges.iter().filter(|edge| !removed.contains(&edge.id)).cloned().collect();
+            }
+        }
+        graph.links.retain(|link| !link.edges.is_empty());
+        for edge in added {
+            let (Some(from), Some(to)) = (graph.find(edge.from), graph.find(edge.to)) else { continue };
+            if from == to {
+                continue;
+            }
+            let known =
+                |id: &FlowId| (0..).map(FlowIx).zip(&graph.flows).find(|(_, flow)| flow.id == *id).map(|(ix, _)| ix);
+            let one = Edge { id: edge.id, kind: edge.kind, flows: edge.flows.iter().filter_map(known).collect() };
+            match graph.links.binary_search_by_key(&(from, to), |link| (link.from, link.to)) {
+                Ok(at) => {
+                    if let Some(link) = graph.links.get_mut(at) {
+                        let mut edges: Vec<Edge> = link.edges.iter().cloned().chain([one]).collect();
+                        edges.sort_unstable_by_key(|edge| (edge.kind, edge.id));
+                        link.edges = edges.into();
+                    }
+                }
+                Err(at) => graph.links.insert(at, Link { from, to, edges: [one].into() }),
+            }
+        }
+        graph.wire();
+        graph
+    }
+
+    /// The same graph after somebody has said whether petak knows everything that a group calls.
+    pub fn with_calls_known(&self, asset: AssetId, known: bool) -> Self {
+        let mut graph = self.clone();
+        if let Some(group) = graph.find(asset).and_then(|ix| graph.groups.get_mut(ix.at())) {
+            group.calls_known = known;
+        }
         graph
     }
 
@@ -358,6 +482,12 @@ impl Graph {
         (0..self.groups.len() as u32).map(Ix).zip(&self.groups)
     }
 
+    /// The groups from the first one that is not in front of the wanted place.
+    pub(crate) fn groups_from(&self, is_before: impl Fn(&Group) -> bool) -> impl Iterator<Item = (Ix, &Group)> {
+        let start = self.groups.partition_point(is_before);
+        (start as u32..).map(Ix).zip(self.groups.get(start..).unwrap_or_default())
+    }
+
     pub fn group(&self, ix: Ix) -> Option<&Group> {
         self.groups.get(ix.at())
     }
@@ -369,6 +499,67 @@ impl Graph {
 
     pub fn find(&self, id: AssetId) -> Option<Ix> {
         self.by_id.get(&id).copied()
+    }
+
+    pub fn sources(&self) -> &[Source] {
+        &self.sources
+    }
+
+    pub fn source(&self, id: SourceId) -> Option<&Source> {
+        self.sources.iter().find(|source| source.id == id)
+    }
+
+    /// The other groups with the same name. In the order of the groups they are next to each other.
+    fn namesakes(&self, ix: Ix) -> impl Iterator<Item = &Group> {
+        let name = self.group(ix).map(|group| &group.name);
+        let is_same = move |other: &&Group| Some(&other.name) == name;
+        let before = self.groups.get(..ix.at()).unwrap_or_default().iter().rev().take_while(is_same);
+        before.chain(self.groups.get(ix.at() + 1..).unwrap_or_default().iter().take_while(is_same))
+    }
+
+    /// Where a group is, when its name alone does not say which one it is: its namespace, its source, or both.
+    pub fn within(&self, ix: Ix) -> Option<String> {
+        self.apart(self.group(ix)?, || self.namesakes(ix))
+    }
+
+    /// The same, when only these groups can be meant. That is often shorter.
+    pub fn within_these(&self, ix: Ix, these: &[Ix]) -> Option<String> {
+        let group = self.group(ix)?;
+        let others = || these.iter().filter_map(|ix| self.group(*ix)).filter(|other| other.name == group.name);
+        self.apart(group, others)
+    }
+
+    fn apart<'g, I: Iterator<Item = &'g Group>>(&self, group: &Group, others: impl Fn() -> I) -> Option<String> {
+        let differs = others().any(|other| other.namespace != group.namespace);
+        let namespace = group.namespace.as_deref().filter(|_| differs);
+        // The source has to tell apart whatever the namespace does not.
+        let mut left = others().filter(|other| namespace.is_none() || other.namespace == group.namespace);
+        let source = left.any(|other| other.source != group.source).then(|| self.source(group.source)).flatten();
+        let said: Vec<&str> = namespace.into_iter().chain(source.map(|source| &*source.name)).collect();
+        (!said.is_empty()).then(|| said.join(", "))
+    }
+
+    /// The name of a group, and where it is when others have the same name: "payment (Staging)".
+    pub fn full_name(&self, ix: Ix) -> String {
+        self.named(ix, self.within(ix))
+    }
+
+    fn named(&self, ix: Ix, place: Option<String>) -> String {
+        let name = self.group(ix).map(|group| &*group.name).unwrap_or_default();
+        place.map_or_else(|| name.to_owned(), |place| format!("{name} ({place})"))
+    }
+
+    /// The names of several groups. Where one is matters only when the same name is in the list twice.
+    pub fn names(&self, groups: &[Ix]) -> Vec<String> {
+        let mut same: HashMap<&str, Vec<Ix>> = HashMap::with_capacity(groups.len());
+        for (ix, group) in groups.iter().filter_map(|ix| Some((*ix, self.group(*ix)?))) {
+            same.entry(&group.name).or_default().push(ix);
+        }
+        let name = |ix: &Ix| {
+            let these = same.get(&*self.group(*ix)?.name).map(Vec::as_slice).unwrap_or_default();
+            Some(self.named(*ix, self.within_these(*ix, these)))
+        };
+        groups.iter().filter_map(name).collect()
     }
 
     pub fn teams(&self) -> impl ExactSizeIterator<Item = (TeamIx, &Team)> {
@@ -434,6 +625,37 @@ impl Graph {
         self.follow(&self.inc, ix).map(|link| link.from).filter(|from| self.is_live(*from))
     }
 
+    /// An application in a cluster is often a workload, a Service, and an Ingress, all with the same name next to each
+    /// other. When these groups are connected like that, this is the one that holds up all the others.
+    pub fn base_of(&self, groups: &[Ix]) -> Option<Ix> {
+        let place = |ix: &Ix| self.group(*ix).map(|group| (group.source, group.namespace.as_deref()));
+        let first = groups.first().and_then(place);
+        let is_one_place = groups.iter().all(|ix| place(ix) == first);
+        groups.iter().copied().filter(|_| is_one_place).find(|base| {
+            let mut reached = vec![*base];
+            let mut next = 0;
+            while let Some(ix) = reached.get(next).copied() {
+                next += 1;
+                for caller in self.backward(ix) {
+                    if groups.contains(&caller) && !reached.contains(&caller) {
+                        reached.push(caller);
+                    }
+                }
+            }
+            reached.len() == groups.len()
+        })
+    }
+
+    /// The same groups, but every name of a namespace only once. For whoever is called, a workload and the Service in
+    /// front of it are one thing.
+    pub fn by_name_once(&self, groups: &[Ix]) -> Vec<Ix> {
+        let mut known: HashSet<(SourceId, Option<&str>, &str)> = HashSet::with_capacity(groups.len());
+        let is_new = |ix: &Ix| {
+            self.group(*ix).is_some_and(|group| known.insert((group.source, group.namespace.as_deref(), &group.name)))
+        };
+        groups.iter().copied().filter(is_new).collect()
+    }
+
     fn follow<'g>(&'g self, lists: &'g Lists, ix: Ix) -> impl Iterator<Item = &'g Link> {
         lists
             .get(ix.at())
@@ -454,9 +676,22 @@ impl Graph {
         self.hostings.len()
     }
 
+    pub(crate) fn hostings(&self) -> &[Hosting] {
+        &self.hostings
+    }
+
     /// How many assets there are, not counting missing ones.
     pub fn assets(&self) -> u64 {
         self.groups.iter().map(Group::assets).sum()
+    }
+
+    /// How many assets every source brought.
+    pub fn assets_by_source(&self) -> HashMap<SourceId, u64> {
+        let mut sizes = HashMap::new();
+        for group in &self.groups {
+            *sizes.entry(group.source).or_default() += group.assets();
+        }
+        sizes
     }
 
     /// Whether other assets run on this group.

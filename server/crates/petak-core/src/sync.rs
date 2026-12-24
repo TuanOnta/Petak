@@ -4,15 +4,32 @@
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 
+use time::{Duration, OffsetDateTime};
+
 use crate::{
     ids::{AssetId, EdgeId},
-    snapshot::{End, Evidence, Snapshot, SnapshotAsset, SnapshotEdge},
-    types::EdgeKind,
+    snapshot::{End, Evidence, Snapshot, SnapshotAsset, SnapshotEdge, WANTED, Wanted, sentence},
+    types::{AssetType, EdgeKind},
 };
 
 pub const FAR_FEWER: &str = "Far fewer assets than last time";
 /// More problems than this are only counted.
 const PROBLEMS: usize = 200;
+/// Nobody goes through more clues than this.
+const CLUES: usize = 20_000;
+/// A collector that runs all the time sends at least every 10 minutes.
+const BEAT: Duration = Duration::minutes(15);
+/// After so long, it has not only missed one.
+const QUIET: Duration = Duration::minutes(30);
+
+/// Whether a source that used to send all the time has stopped. `heard` holds when its last syncs finished, the newest
+/// first. A source that someone reads by hand now and then is never late.
+pub fn is_quiet(heard: &[OffsetDateTime], now: OffsetDateTime) -> bool {
+    match heard {
+        [last, before, ..] => *last - *before <= BEAT && now - *last > QUIET,
+        [_] | [] => false,
+    }
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct KnownAsset {
@@ -20,6 +37,8 @@ pub struct KnownAsset {
     pub external_id: String,
     pub parent: Option<AssetId>,
     pub missing: bool,
+    /// It is a task of its own, see [`AssetType::is_task`].
+    pub task: bool,
 }
 
 /// What is stored for one source.
@@ -49,9 +68,15 @@ pub struct Plan {
     /// Every `parent` is the `external_id` of a group.
     pub members: Vec<SnapshotAsset>,
     pub edges: Vec<SnapshotEdge>,
+    /// Connections that are allowed, but that nobody has seen.
+    pub clues: Vec<SnapshotEdge>,
     /// Not seen any more since this snapshot.
     pub missing: Vec<AssetId>,
+    /// How many assets these are, counted like everywhere else: a group with members stands for them, and only one
+    /// without members is an asset itself.
+    pub seen: u32,
     pub added: u32,
+    pub gone: u32,
     pub changes: Vec<AssetChange>,
 }
 
@@ -62,6 +87,7 @@ struct Problems {
 
 impl Problems {
     fn add(&mut self, problem: String) {
+        let problem = sentence(&problem);
         if self.list.contains(&problem) {
             return;
         }
@@ -87,30 +113,41 @@ pub fn plan(snapshot: Snapshot, known: &Known) -> Plan {
 
     let (groups, members, home) = sort_out(snapshot.assets, &mut problems);
     let edges = tidy_edges(snapshot.edges, &home, &mut problems);
+    // A clue that leads nowhere is not worth a word.
+    let mut clues = tidy_edges(snapshot.clues, &home, &mut Problems { list: Vec::new(), more: 0 });
+    clues.truncate(CLUES);
 
-    let live = known.assets.iter().filter(|asset| asset.parent.is_none() && !asset.missing).count();
+    // Tasks come and go in large numbers, so only what is meant to stay is compared.
+    let lasting = groups.iter().filter(|group| !is_task(group)).count();
+    let live = known.assets.iter().filter(|asset| asset.parent.is_none() && !asset.missing && !asset.task).count();
     let mut complete = snapshot.complete && problems.list.len() == reported.min(PROBLEMS) && problems.more == 0;
-    if complete && !known.accept_small && (groups.is_empty() || groups.len() * 2 < live) {
+    if complete && !known.accept_small && (groups.is_empty() || lasting * 2 < live) {
         complete = false;
         problems.add(FAR_FEWER.to_owned());
     }
 
     let before: HashMap<&str, &KnownAsset> =
         known.assets.iter().map(|asset| (asset.external_id.as_str(), asset)).collect();
-    let seen: HashSet<&str> = groups.iter().chain(&members).map(|asset| asset.external_id.as_str()).collect();
-    let missing: Vec<AssetId> = if complete {
-        known
-            .assets
-            .iter()
-            .filter(|asset| !asset.missing && !seen.contains(asset.external_id.as_str()))
-            .map(|asset| asset.id)
-            .collect()
+    let here: HashSet<&str> = groups.iter().chain(&members).map(|asset| asset.external_id.as_str()).collect();
+    let missing: Vec<&KnownAsset> = if complete {
+        let gone = |asset: &&KnownAsset| !asset.missing && !here.contains(asset.external_id.as_str());
+        known.assets.iter().filter(gone).collect()
     } else {
         Vec::new()
     };
-    let added = seen.iter().filter(|id| !before.contains_key(*id)).count() as u32;
+
+    let with_members: HashSet<&str> = members.iter().filter_map(|asset| asset.parent.as_deref()).collect();
+    let counts = |asset: &&SnapshotAsset| asset.parent.is_some() || !with_members.contains(asset.external_id.as_str());
+    let is_new = |asset: &&SnapshotAsset| !before.contains_key(asset.external_id.as_str());
+    let seen = groups.iter().chain(&members).filter(counts).count() as u32;
+    let added = groups.iter().chain(&members).filter(counts).filter(is_new).count() as u32;
+    let had_members: HashSet<AssetId> =
+        known.assets.iter().filter(|asset| !asset.missing).filter_map(|asset| asset.parent).collect();
+    let gone = missing.iter().filter(|asset| !had_members.contains(&asset.id)).count() as u32;
+
+    let missing: Vec<AssetId> = missing.into_iter().map(|asset| asset.id).collect();
     let changes = if known.first { Vec::new() } else { changes(known, &before, &groups, &members, &missing, complete) };
-    Plan { complete, problems: problems.finish(), missing, added, changes, groups, members, edges }
+    Plan { complete, problems: problems.finish(), missing, seen, added, gone, changes, groups, members, edges, clues }
 }
 
 /// Splits assets into groups and members, and finds the group that every member belongs to.
@@ -183,10 +220,15 @@ fn tidy_edges(edges: Vec<SnapshotEdge>, home: &HashMap<String, String>, problems
             EdgeKind::RunsOn => edge.from,
         };
         if from_group != to && taken.insert((from.clone(), to.clone(), edge.kind)) {
-            tidy.push(SnapshotEdge { from, to, kind: edge.kind, evidence: edge.evidence });
+            tidy.push(SnapshotEdge { from, to, kind: edge.kind, evidence: edge.evidence.tidied() });
         }
     }
     tidy
+}
+
+/// Whether this comes and goes by itself.
+fn is_task(asset: &SnapshotAsset) -> bool {
+    AssetType::from_text(&asset.asset_type).is_task()
 }
 
 fn changes(
@@ -210,14 +252,19 @@ fn changes(
     for group in groups {
         let external_id = group.external_id.clone();
         match before.get(group.external_id.as_str()) {
+            // Tasks start all day long, and nobody can read about each of them.
+            _ if is_task(group) => {}
             None => changes.push(AssetChange::Added { external_id }),
             Some(known) if known.missing => changes.push(AssetChange::Returned { external_id }),
             Some(known) => {
                 let of = had.get(&known.id).copied().unwrap_or_default();
                 let now = has.get(group.external_id.as_str()).copied().unwrap_or_default();
-                // Pods are replaced all day. Only a group that is smaller than before has lost something.
-                if complete && now < of {
-                    changes.push(AssetChange::MembersMissing { external_id, lost: of - now, of });
+                // Pods are replaced all day, and many groups grow and shrink with their load. Only one that is smaller than
+                // before, and smaller than it should be, has lost something.
+                let wanted = Wanted::read(group.details.get(WANTED).map(String::as_str));
+                let lost = wanted.short(now).unwrap_or_else(|| of.saturating_sub(now));
+                if complete && now < of && lost > 0 {
+                    changes.push(AssetChange::MembersMissing { external_id, lost, of: now + lost });
                 }
             }
         }
@@ -323,6 +370,7 @@ mod tests {
     use uuid::Uuid;
 
     use super::*;
+    use crate::snapshot::addresses;
 
     fn id(number: u128) -> AssetId {
         AssetId(Uuid::from_u128(number))
@@ -348,11 +396,69 @@ mod tests {
     }
 
     fn known(number: u128, external_id: &str, parent: Option<u128>, missing: bool) -> KnownAsset {
-        KnownAsset { id: id(number), external_id: external_id.to_owned(), parent: parent.map(id), missing }
+        KnownAsset { id: id(number), external_id: external_id.to_owned(), parent: parent.map(id), missing, task: false }
     }
 
     fn all(assets: Vec<SnapshotAsset>, edges: Vec<SnapshotEdge>) -> Snapshot {
-        Snapshot { complete: true, assets, edges, problems: Vec::new() }
+        Snapshot { complete: true, assets, edges, ..Snapshot::default() }
+    }
+
+    #[test]
+    fn texts_from_outside_are_cut_and_cleaned() {
+        let evidence = Evidence { over: Some("x\0".repeat(5_000)), found_in: Some("\u{7}".to_owned()), object: None };
+        let edge = SnapshotEdge {
+            from: End::Here("a".to_owned()),
+            to: End::Here("b".to_owned()),
+            kind: EdgeKind::Calls,
+            evidence,
+        };
+        let mut snapshot = all(vec![asset("a", None), asset("b", None)], vec![edge]);
+        snapshot.problems = vec!["Cannot read\0 this".to_owned()];
+        let done = plan(snapshot, &Known::default());
+        assert_eq!(done.problems, ["Cannot read this"]);
+        assert_eq!(done.edges[0].evidence, Evidence { over: Some("x".repeat(300)), ..Evidence::default() });
+
+        let mut heavy = asset("a", None);
+        heavy.details.insert("addresses".to_owned(), "10.0.0.1, ".repeat(1_000));
+        assert_eq!(heavy.refusal().as_deref(), Some("a has details that are too long"));
+        let full: Vec<String> = (0..40).map(|number| format!("{number}.{}", "x".repeat(250))).collect();
+        heavy.details.insert("addresses".to_owned(), addresses(full.iter().map(String::as_str)).unwrap());
+        assert_eq!(heavy.refusal(), None, "what a collector sends always fits");
+    }
+
+    /// Autoscalers and new versions replace pods all day long.
+    #[test]
+    fn only_a_group_that_is_smaller_than_it_should_be_has_lost_something() {
+        let known = Known {
+            first: false,
+            accept_small: false,
+            assets: (0..10)
+                .map(|n| known(10 + n, &format!("p{n}"), Some(1), false))
+                .chain([known(1, "app", None, false)])
+                .collect(),
+        };
+        let lost = |wanted: Option<&str>, pods: std::ops::Range<usize>| {
+            let mut app = asset("app", None);
+            app.details.extend(wanted.map(|wanted| (WANTED.to_owned(), wanted.to_owned())));
+            let pods = pods.map(|number| asset(&format!("p{number}"), Some("app")));
+            let all =
+                Snapshot { complete: true, assets: [app].into_iter().chain(pods).collect(), ..Snapshot::default() };
+            match plan(all, &known).changes.as_slice() {
+                [AssetChange::MembersMissing { lost, of, .. }] => Some((*lost, *of)),
+                [] => None,
+                other => panic!("{other:?}"),
+            }
+        };
+        assert_eq!(lost(Some("10"), 0..7), Some((3, 10)));
+        assert_eq!(lost(Some("7"), 0..7), None, "nobody needs more of them now");
+        assert_eq!(lost(Some("8"), 0..7), Some((1, 8)), "it had 10, but it should only have 8");
+        assert_eq!(lost(Some("10"), 5..15), None, "five were replaced");
+        assert_eq!(lost(Some("any"), 0..0), None, "a CronJob has done its work");
+        assert_eq!(lost(Some("0"), 0..0), None, "somebody has switched it off");
+        // Without a number, everyone who goes away is missed.
+        for unclear in [None, Some("-3"), Some("many")] {
+            assert_eq!(lost(unclear, 0..7), Some((3, 10)), "{unclear:?}");
+        }
     }
 
     #[test]
@@ -428,6 +534,22 @@ mod tests {
     }
 
     #[test]
+    fn a_group_with_members_is_not_counted_on_top_of_them() {
+        let assets = || vec![asset("web", None), asset("p1", Some("web")), asset("p2", Some("web")), asset("db", None)];
+        let done = plan(all(assets(), Vec::new()), &Known::default());
+        assert_eq!((done.seen, done.added, done.gone), (3, 3, 0));
+        let stored = Known {
+            assets: vec![known(1, "web", None, false), known(2, "p1", Some(1), false), known(3, "old", None, false)],
+            ..Known::default()
+        };
+        let done = plan(all(assets(), Vec::new()), &stored);
+        assert_eq!((done.seen, done.added, done.gone), (3, 2, 1));
+        // A whole workload with its only pod is one asset that is gone.
+        let done = plan(all(vec![asset("db", None), asset("old", None)], Vec::new()), &stored);
+        assert_eq!((done.missing.len(), done.gone), (2, 1));
+    }
+
+    #[test]
     fn replaced_pods_are_no_news_but_a_smaller_group_is() {
         let stored = Known {
             assets: vec![
@@ -446,6 +568,17 @@ mod tests {
         let smaller = vec![asset("web", None), asset("p1", Some("web")), asset("p2", Some("web"))];
         let done = plan(all(smaller, Vec::new()), &stored);
         assert_eq!(done.changes, [AssetChange::MembersMissing { external_id: "web".to_owned(), lost: 1, of: 3 }]);
+    }
+
+    #[test]
+    fn a_collector_is_quiet_only_when_it_used_to_send_all_the_time() {
+        let now = time::macros::datetime!(2026-12-24 12:00 UTC);
+        let heard = |minutes: &[i64]| minutes.iter().map(|ago| now - Duration::minutes(*ago)).collect::<Vec<_>>();
+        assert!(is_quiet(&heard(&[31, 41]), now));
+        assert!(!is_quiet(&heard(&[29, 39]), now));
+        // Once a day is a habit too.
+        assert!(!is_quiet(&heard(&[600, 2040]), now));
+        assert!(!is_quiet(&heard(&[600]), now) && !is_quiet(&[], now));
     }
 
     #[test]

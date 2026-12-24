@@ -7,7 +7,8 @@ use petak_core::{
     graph::{EdgeInput, Graph, GraphInput, GroupInput, HostingInput, Ix, TeamInput},
     ids::{AssetId, EdgeId, TeamId},
     impact::{Holds, Start},
-    routes,
+    paste, routes,
+    text::search_form,
     types::{AssetType, EdgeKind},
     view::{LIMIT, Part},
 };
@@ -30,6 +31,10 @@ const TEAMS: usize = 4;
 
 fn asset(number: usize) -> AssetId {
     AssetId(Uuid::from_u128(number as u128 + 1))
+}
+
+fn edge(number: usize) -> EdgeId {
+    EdgeId(Uuid::from_u128(number as u128))
 }
 
 fn world(groups: usize, edges: usize) -> impl Strategy<Value = World> {
@@ -59,11 +64,13 @@ impl World {
     fn graph(&self) -> Graph {
         let team = |number: usize| TeamId(Uuid::from_u128(number as u128 + 1));
         Graph::build(GraphInput {
+            sources: Vec::new(),
             teams: (0..TEAMS)
                 .map(|number| TeamInput {
                     id: team(number),
                     name: format!("team {number}"),
                     channel: None,
+                    link: None,
                     city_slot: None,
                 })
                 .collect(),
@@ -73,6 +80,7 @@ impl World {
                 .iter()
                 .enumerate()
                 .map(|(number, (members, owner, missing))| GroupInput {
+                    source: petak_core::ids::SourceId(uuid::Uuid::nil()),
                     id: asset(number),
                     // Names in the order of the numbers, so that an index here is an index there.
                     name: format!("group {number:04}"),
@@ -85,6 +93,9 @@ impl World {
                     missing_since: missing.then_some(OffsetDateTime::UNIX_EPOCH),
                     apps: Vec::new(),
                     part_of: (number % 7 == 0).then(|| format!("app {}", number % 2)),
+                    calls_known: false,
+                    addresses: Vec::new(),
+                    wanted: petak_core::snapshot::Wanted::Unknown,
                 })
                 .collect(),
             edges: self
@@ -92,7 +103,7 @@ impl World {
                 .iter()
                 .enumerate()
                 .map(|(number, (from, to, kind))| EdgeInput {
-                    id: EdgeId(Uuid::from_u128(number as u128)),
+                    id: edge(number),
                     from: asset(*from),
                     to: asset(*to),
                     kind: *kind,
@@ -123,8 +134,8 @@ impl World {
     }
 
     /// The rules of impact, word for word, repeated until nothing new appears.
-    fn slow_impact(&self, start: usize) -> BTreeSet<usize> {
-        let mut down = BTreeSet::from([start]);
+    fn slow_impact(&self, starts: &BTreeSet<usize>) -> BTreeSet<usize> {
+        let mut down = starts.clone();
         loop {
             let mut next = down.clone();
             for (from, to) in self.carries() {
@@ -149,8 +160,7 @@ impl World {
                 }
             }
             if next == down {
-                down.remove(&start);
-                return down;
+                return down.difference(starts).copied().collect();
             }
             down = next;
         }
@@ -189,6 +199,82 @@ fn numbers(graph: &Graph, all: &[Ix]) -> Vec<usize> {
     all.iter().map(|ix| (graph.group(*ix).unwrap().id.0.as_u128() - 1) as usize).collect()
 }
 
+/// What people paste: names, addresses, kinds, and what stands between them, in any order.
+fn pasted() -> impl Strategy<Value = String> {
+    let piece = prop_oneof![
+        4 => prop::sample::select(vec![
+            "payment", "payment-7d9f8b6c5d-x2x9k", "pg-0", "shop", "pod", "node", "svc", "cluster", "local", "namespace",
+            "10.0.3.17", "2001:db8::17", "shop.example", "*.apps.example", "https", "ghost", "0", "é", "\u{1f600}",
+        ]).prop_map(str::to_owned),
+        3 => prop::sample::select(vec!["/", ".", ":", "://", "@", "=", "\"", " ", "-", "[", "]", ",", "?", "\n"])
+            .prop_map(str::to_owned),
+        1 => any::<String>(),
+    ];
+    prop::collection::vec(piece, 0..30).prop_map(|pieces| pieces.concat())
+}
+
+/// Everything that a graph says about its connections.
+fn connections(graph: &Graph) -> Vec<String> {
+    let links = graph.links().iter().map(|link| {
+        let edges: Vec<String> = link.edges.iter().map(|edge| format!("{:?} {}", edge.kind, edge.id)).collect();
+        format!("{:?} {:?} {edges:?}", link.from, link.to)
+    });
+    let around = graph.groups().map(|(ix, _)| {
+        let needs: Vec<Ix> = graph.needs(ix).map(|link| link.to).collect();
+        let needed_by: Vec<Ix> = graph.needed_by(ix).map(|link| link.from).collect();
+        format!("{ix:?} {needs:?} {needed_by:?} {:?}", graph.impact(Start::Group(ix)))
+    });
+    links.chain(around).collect()
+}
+
+proptest! {
+    /// Adding and removing connections in a graph gives the same as building it again.
+    #[test]
+    fn a_patched_graph_is_no_different(world in world(9, 24), cut in 0_usize..24, gone in prop::collection::vec(0_usize..24, 0..5)) {
+        let cut = cut.min(world.edges.len());
+        let mut before = world.clone();
+        let later = before.edges.split_off(cut);
+        let input = |(number, (from, to, kind)): (usize, &(usize, usize, EdgeKind))| EdgeInput {
+            id: edge(number),
+            from: asset(*from),
+            to: asset(*to),
+            kind: *kind,
+            flows: Vec::new(),
+        };
+        let added: Vec<EdgeInput> = (cut..).zip(&later).map(input).collect();
+        let patched = before.graph().with_edges(&added, &[]);
+        prop_assert_eq!(connections(&patched), connections(&world.graph()));
+
+        let removed: Vec<EdgeId> = gone.iter().map(|number| edge(*number)).collect();
+        let less = patched.with_edges(&[], &removed);
+        let left: Vec<EdgeInput> =
+            world.edges.iter().enumerate().filter(|(number, _)| !gone.contains(number)).map(input).collect();
+        let none = World { edges: Vec::new(), ..world.clone() };
+        prop_assert_eq!(connections(&less), connections(&none.graph().with_edges(&left, &[])));
+    }
+
+    #[test]
+    fn any_text_can_be_pasted(text in pasted(), world in world(8, 10)) {
+        let graph = world.graph();
+        let forms: Vec<(Ix, String)> = graph.groups().map(|(ix, group)| (ix, search_form(&group.name))).collect();
+        let names = || forms.iter().map(|(ix, form)| (*ix, form.as_str()));
+        let read = paste::read(&text);
+        prop_assert!(read.mentions.iter().map(Vec::len).sum::<usize>() <= 60);
+        prop_assert!(read.mentions.iter().flatten().all(|meant| !meant.name.trim().is_empty()));
+        let named = paste::named(&graph, names(), &text);
+        let unique: BTreeSet<Ix> = named.groups.iter().copied().collect();
+        prop_assert_eq!(unique.len(), named.groups.len());
+        prop_assert!(named.only.is_none_or(|only| named.groups.first() == Some(&only)));
+        prop_assert!(paste::addressed(&graph, &text).groups.len() <= graph.len());
+        prop_assert!(paste::similar(names(), &text, 5).len() <= 5);
+        // Nobody finds a name in what is left of a text without it.
+        for ix in named.groups {
+            let name = search_form(&graph.group(ix).unwrap().name);
+            prop_assert!(read.mentions.iter().flatten().any(|meant| meant.name == name));
+        }
+    }
+}
+
 proptest! {
     #![proptest_config(ProptestConfig { cases: 400, ..ProptestConfig::default() })]
 
@@ -198,7 +284,7 @@ proptest! {
         let graph = world.graph();
         let impact = graph.impact(Start::Group(place(&graph, start)));
         let found: Vec<Ix> = impact.groups.iter().map(|affected| affected.group).collect();
-        let slow = world.slow_impact(start);
+        let slow = world.slow_impact(&[start].into());
         prop_assert_eq!(numbers(&graph, &found).into_iter().collect::<BTreeSet<_>>(), slow.clone());
         prop_assert_eq!(found.len(), slow.len());
         let assets: u64 = slow.iter().map(|group| u64::from(world.groups[*group].0.max(1))).sum();
@@ -208,6 +294,27 @@ proptest! {
             prop_assert!(partly.lost < partly.members && !found.contains(&partly.group));
         }
         prop_assert_eq!(graph.all_holds()[start], Holds { assets, groups: slow.len() as u32 });
+    }
+
+    /// Together, two failures can take down more than each of them alone: a group on two hosts survives one of them.
+    #[test]
+    fn several_failures_at_once_follow_the_same_rules(world in world(14, 30), starts in prop::collection::btree_set(0_usize..14, 1..5)) {
+        let starts: BTreeSet<usize> = starts.into_iter().map(|start| start % world.groups.len()).collect();
+        let graph = world.graph();
+        let places: Vec<Ix> = starts.iter().map(|start| place(&graph, *start)).collect();
+        let impact = graph.impact_of_all(&places);
+        let found: BTreeSet<usize> = impact.groups.iter().map(|one| numbers(&graph, &[one.group])[0]).collect();
+        let slow = world.slow_impact(&starts);
+        prop_assert_eq!(&found, &slow);
+        prop_assert_eq!(impact.groups.len(), slow.len(), "nothing is there twice");
+        prop_assert_eq!(impact.teams.iter().map(|team| team.assets).sum::<u64>(), impact.asset_count);
+        for start in &starts {
+            let alone = world.slow_impact(&[*start].into());
+            prop_assert!(alone.iter().all(|group| slow.contains(group) || starts.contains(group)), "less than one alone");
+        }
+        if let [only] = places[..] {
+            prop_assert_eq!(impact, graph.impact(Start::Group(only)));
+        }
     }
 
     #[test]
