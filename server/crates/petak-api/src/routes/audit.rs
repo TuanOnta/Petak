@@ -55,6 +55,7 @@ fn words(row: &AuditRow) -> String {
         "signed_in" => format!("{} signed in", row.target),
         "signed_out" => format!("{} signed out", row.target),
         "sign_in_failed" => format!("Signing in as {} failed", row.target),
+        "password_refused" => format!("Gave a wrong password for {}", row.target),
         "password_changed" => "Changed a password".to_owned(),
         "user_created" => format!("Added {} as {}", after("email"), after("role")),
         "user_changed" => {
@@ -75,8 +76,34 @@ fn words(row: &AuditRow) -> String {
             let team = |value: &Option<Value>| read(value, "team").unwrap_or_else(|| "no owner".to_owned());
             format!("Changed the owner of {} from {} to {}", after("asset"), team(&row.before), team(&row.after))
         }
+        "note_changed" => match after("text").as_str() {
+            "nothing" if after("link") == "nothing" => format!("Removed the note about {}", after("asset")),
+            _ => format!("Changed the note about {}", after("asset")),
+        },
+        "calls_known" => {
+            let known = row.after.as_ref().and_then(|after| after.get("known")).and_then(Value::as_bool);
+            let asset = after("asset");
+            if known == Some(true) {
+                format!("Said that petak knows everything {asset} calls")
+            } else {
+                format!("Took back that petak knows everything {asset} calls")
+            }
+        }
+        "bot_created" => format!("Added the bot {}", after("name")),
+        "bot_removed" => format!("Removed the bot {}", before("name")),
+        "exported" => {
+            let rows =
+                row.after.as_ref().and_then(|after| after.get("rows")).and_then(Value::as_u64).unwrap_or_default();
+            format!("Downloaded the list {} with {} rows", row.target, petak_core::text::thousands(rows))
+        }
         "asset_removed" => format!("Removed {}, which was missing", before("asset")),
+        "missing_removed" => {
+            let groups =
+                row.after.as_ref().and_then(|after| after.get("groups")).and_then(Value::as_u64).unwrap_or_default();
+            format!("Removed {} that had been missing for more than 7 days", petak_core::text::count(groups, "group"))
+        }
         "source_created" => format!("Added the source {}", after("name")),
+        "source_renamed" => format!("Renamed the source {} to {}", before("name"), after("name")),
         "source_deleted" => format!("Deleted the source {}", before("name")),
         "source_token_replaced" => "Replaced the token of a source".to_owned(),
         "small_sync_accepted" => "Accepted a sync with far fewer assets".to_owned(),

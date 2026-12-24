@@ -58,9 +58,11 @@ pub struct CityDistrict {
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct CityLine {
-    /// The IDs of two districts.
+    /// The IDs of two districts. `from` needs `to`.
     pub from: String,
     pub to: String,
+    /// `to` needs `from` as well.
+    pub both: bool,
     /// `None` until someone has made a flow.
     #[schema(value_type = Option<String>)]
     pub flow_id: Option<FlowId>,
@@ -75,6 +77,8 @@ pub struct CityMap {
     pub districts: Vec<CityDistrict>,
     pub lines: Vec<CityLine>,
     pub flows: Vec<FlowRef>,
+    /// Software of which nobody has said what it calls. A city without that has hardly any lines.
+    pub unknown_calls: u32,
     pub graph_version: i64,
     #[serde(with = "time::serde::rfc3339::option")]
     pub synced_at: Option<OffsetDateTime>,
@@ -132,12 +136,14 @@ pub fn map(graph: &Graph, pulse: Pulse) -> CityMap {
             .map(|line| CityLine {
                 from: id(graph, line.from),
                 to: id(graph, line.to),
+                both: line.both,
                 flow_id: line.flow.and_then(|flow| graph.flow(flow)).map(|flow| flow.id),
                 edges: line.edges,
             })
             .collect(),
         districts: city.districts.into_iter().map(|one| district(graph, one)).collect(),
         flows: graph.flows().map(|(_, flow)| flow_ref(flow)).collect(),
+        unknown_calls: graph.undescribed().count() as u32,
         graph_version: pulse.version,
         synced_at: pulse.synced_at,
     }

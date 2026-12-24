@@ -7,10 +7,10 @@ use petak_core::{
     graph::Graph,
     ids::EdgeId,
     owners::Field,
-    snapshot::{End, Evidence, Snapshot, SnapshotAsset, SnapshotEdge},
+    snapshot::{ADDRESSES, End, Evidence, Snapshot, SnapshotAsset, SnapshotEdge, WANTED},
     types::{AssetType, EdgeKind, KnownType, Shape},
 };
-use petak_store::{Actor, NewFlow, NewRule, SourceKind, Store, StoreError};
+use petak_store::{Actor, NewFlow, NewRule, Reach, SourceKind, Store, StoreError};
 use serde::Deserialize;
 use time::Duration;
 
@@ -19,6 +19,7 @@ use crate::app::now;
 const WORLD: &str = include_str!("../../../../fixtures/demo/world.json");
 const DEMO: &str = "Demo company";
 const BIG: &str = "Generated company";
+pub(crate) const SHOP: &str = "Invented shop";
 
 #[derive(Deserialize)]
 struct World {
@@ -86,8 +87,9 @@ impl Dice {
 }
 
 /// Demo data must never mix with what someone really runs.
-async fn empty(store: &Store) -> anyhow::Result<()> {
-    if let Some(other) = store.sources().await?.iter().find(|source| ![DEMO, BIG].contains(&source.name.as_str())) {
+pub(crate) async fn empty(store: &Store) -> anyhow::Result<()> {
+    if let Some(other) = store.sources().await?.iter().find(|source| ![DEMO, BIG, SHOP].contains(&source.name.as_str()))
+    {
         bail!("this database holds {}. Demo data only goes into an empty one", other.name);
     }
     store.clear_map().await?;
@@ -143,6 +145,17 @@ const fn found_in(from: Shape) -> &'static str {
     }
 }
 
+/// Where a group of the demo company is reached. These numbers and names are kept free for examples, so they never lead
+/// to anybody.
+fn address(name: &str, shape: Shape, number: usize) -> Option<String> {
+    match shape {
+        Shape::Net => Some(format!("203.0.113.{}", number + 10)),
+        Shape::Gate => Some(format!("{}.example", name.trim_start_matches("ing-"))),
+        Shape::Vm => Some(format!("192.0.2.{}", number + 10)),
+        Shape::Svc | Shape::Work | Shape::Db | Shape::Cache | Shape::Queue => None,
+    }
+}
+
 /// "Internal tools" runs in the namespace `internal-tools-prod`.
 fn namespace(team: &str) -> String {
     format!("{}-prod", team.to_lowercase().replace(' ', "-"))
@@ -159,15 +172,20 @@ fn demo_snapshot(world: &World, moment: Moment) -> Snapshot {
     };
     let here = |name: &str| moment >= Moment::RefundApiAdded || name != "refund-api";
     let mut assets = Vec::new();
-    for group in world.groups.iter().filter(|group| here(&group.name)) {
+    for (number, group) in world.groups.iter().enumerate().filter(|(_, group)| here(&group.name)) {
         let home = match group.name.as_str() {
             // It started out with the Platform team.
             "redis-session" if moment < Moment::RedisMoved => Some("Platform"),
             _ => group.team.as_deref().and_then(team),
         };
         let home = home.map(namespace);
+        let address = address(&group.name, shape(&group.name), number).map(|address| (ADDRESSES.to_owned(), address));
+        // One instance of the index is lost, and somebody should look after that.
+        let wanted = group.members + u32::from(group.name == "search-index");
+        let wanted = (group.members > 1).then(|| (WANTED.to_owned(), wanted.to_string()));
         assets.push(SnapshotAsset {
             technology: group.technology.clone(),
+            details: address.into_iter().chain(wanted).collect(),
             ..asset(&group.name, &group.kind, &group.name, home.as_deref())
         });
         // A group with one member is one real asset.
@@ -198,7 +216,7 @@ fn demo_snapshot(world: &World, moment: Moment) -> Snapshot {
         })
         .map(|one| edge(&one.from, &one.to, one.kind, Some(port(shape(&one.to))), found_in(shape(&one.from)), None))
         .collect();
-    Snapshot { complete: true, assets, edges, problems: Vec::new() }
+    Snapshot { complete: true, assets, edges, ..Snapshot::default() }
 }
 
 /// What has happened so far. The demo company has a few days of history.
@@ -222,8 +240,10 @@ pub async fn demo(store: &Store) -> anyhow::Result<()> {
 
     let mut rules = Vec::new();
     for team in &world.teams {
-        let channel = format!("#team-{}", team.name.to_lowercase().split(' ').next().unwrap_or_default());
-        let id = store.create_team(&team.name, Some(&channel), nobody, start).await?;
+        let room = format!("team-{}", team.name.to_lowercase().split(' ').next().unwrap_or_default());
+        let (channel, link) = (format!("#{room}"), format!("https://chat.example/{room}"));
+        let reach = Reach { channel: Some(&channel), link: Some(&link) };
+        let id = store.create_team(&team.name, reach, nobody, start).await?;
         rules.push(NewRule {
             id: None,
             enabled: true,
@@ -424,7 +444,7 @@ pub fn big_snapshot(size: u32) -> Snapshot {
     edges.retain(|edge| {
         [&edge.from, &edge.to].iter().all(|end| matches!(end, End::Here(id) if known.contains(id.as_str())))
     });
-    Snapshot { complete: true, assets, edges, problems: Vec::new() }
+    Snapshot { complete: true, assets, edges, ..Snapshot::default() }
 }
 
 /// Loads a very large company, and says how long saving it took.
@@ -434,7 +454,8 @@ pub async fn big(store: &Store, size: u32) -> anyhow::Result<std::time::Duration
     let mut rules = Vec::new();
     for team in TEAMS {
         let channel = format!("#team-{}", team.to_lowercase());
-        let id = store.create_team(team, Some(&channel), nobody, now()).await?;
+        let reach = Reach { channel: Some(&channel), link: None };
+        let id = store.create_team(team, reach, nobody, now()).await?;
         let patterns = vec![format!("{}-*", team.to_lowercase())];
         rules.push(NewRule { id: None, enabled: true, field: Field::Namespace, patterns, team: id });
         if team == "Platform" {

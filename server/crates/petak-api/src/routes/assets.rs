@@ -6,17 +6,18 @@ use axum::{
     Json,
     extract::{
         Path, Query, State,
-        rejection::{PathRejection, QueryRejection},
+        rejection::{JsonRejection, PathRejection, QueryRejection},
     },
     http::StatusCode,
 };
 use petak_core::{
-    graph::{Graph, Ix, Link},
+    graph::{Graph, Group, Ix, Link},
     ids::{AssetId, EdgeId, SourceId},
     impact::Start,
+    snapshot::Wanted,
     text,
 };
-use petak_store::{AssetRow, EdgeRow, MemberFilter, MemberPage, RuleRow, SourceKind};
+use petak_store::{AssetRow, EdgeRow, MemberFilter, MemberPage, NoteRow, RuleRow, SourceKind};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use time::OffsetDateTime;
@@ -24,17 +25,17 @@ use utoipa::{IntoParams, ToSchema};
 
 use crate::{
     app::{App, Copy, now},
-    auth::{Admin, Viewer},
-    dto::{GroupRef, TeamRef, Unit, ViewRef, group_ref, page_size, team_ref, unit, view_ref},
+    auth::{Admin, Editor, Viewer},
+    dto::{GroupRef, TeamRef, Unit, ViewRef, checked_link, group_ref, page_size, team_ref, unit, view_ref},
     error::{Answer, ApiError, ErrorBody},
     routes::{
         owners::rule_words,
-        views::{CallTeam, Partly, call_teams, calls_unknown, partly},
+        views::{CallTeam, Partly, call_teams, partly},
     },
 };
 
 /// The most affected groups in one answer. The counts are always complete.
-const MOST_AFFECTED: usize = 2_000;
+pub const MOST_AFFECTED: usize = 2_000;
 /// The most connections of one asset in one answer.
 const MOST_CONNECTIONS: usize = 200;
 
@@ -95,6 +96,26 @@ pub struct Owner {
     pub text: String,
 }
 
+/// What people wrote down about an asset: what to do when it fails, and where to read more.
+#[derive(Debug, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct Note {
+    /// Can be empty when there is only a link.
+    pub text: String,
+    /// Always `http` or `https`.
+    pub link: Option<String>,
+    /// Who wrote it last. `None` when that person was removed.
+    pub by: Option<String>,
+    #[serde(with = "time::serde::rfc3339")]
+    pub at: OffsetDateTime,
+}
+
+impl From<NoteRow> for Note {
+    fn from(row: NoteRow) -> Self {
+        Self { text: row.text, link: row.link, by: row.by, at: row.at }
+    }
+}
+
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct SourceRef {
@@ -117,23 +138,33 @@ pub struct AssetDetail {
     pub technology: Option<String>,
     pub technology_name: Option<String>,
     pub namespace: Option<String>,
+    /// Host names and IP addresses.
+    pub addresses: Vec<String>,
     #[schema(value_type = std::collections::BTreeMap<String, String>)]
     pub labels: Value,
     pub source: SourceRef,
     /// The group it belongs to. `None` when it is a group itself.
     pub group: Option<GroupRef>,
     pub owner: Owner,
+    /// Of its group, when it is a member.
+    pub note: Option<Note>,
     /// How many assets it stands for.
     pub assets: u64,
     pub missing_members: u32,
+    /// How many members there should be, when its source says so.
+    pub wanted: Option<u32>,
+    /// How many of those are not there.
+    pub lost: u32,
     pub unit: Unit,
     pub holds_assets: u64,
     pub holds_groups: u32,
     pub holds_teams: u32,
-    /// What it needs.
+    /// What it needs. At most 200.
     pub needs: Vec<Connection>,
-    /// What needs it.
+    pub needs_total: u32,
+    /// What needs it. At most 200.
     pub needed_by: Vec<Connection>,
+    pub needed_by_total: u32,
     /// It runs software, but no source says what it calls.
     pub calls_unknown: bool,
     /// The team view that explains it best.
@@ -204,6 +235,7 @@ pub async fn one(_: Viewer, State(app): State<App>, id: Result<Path<AssetId>, Pa
     let group = graph.group(ix).ok_or_else(gone)?;
     let is_group = row.parent.is_none();
     let rules = if row.team_rule.is_some() { app.store().rules().await? } else { Vec::new() };
+    let note = app.store().note(group.id).await?;
 
     let (needs, needed_by): (Vec<&Link>, Vec<&Link>) =
         if is_group { (graph.needs(ix).collect(), graph.needed_by(ix).collect()) } else { (Vec::new(), Vec::new()) };
@@ -225,6 +257,7 @@ pub async fn one(_: Viewer, State(app): State<App>, id: Result<Path<AssetId>, Pa
     Ok(Json(AssetDetail {
         id: row.id,
         owner: owner(graph, &row, &rules),
+        note: note.map(Note::from),
         type_id: row.asset_type.id().to_owned(),
         type_name: row.asset_type.name().to_owned(),
         technology: row.technology.map(|known| known.id().to_owned()),
@@ -239,16 +272,28 @@ pub async fn one(_: Viewer, State(app): State<App>, id: Result<Path<AssetId>, Pa
         group: (!is_group).then(|| group_ref(graph, group)),
         assets: if is_group { group.assets() } else { u64::from(row.missing_since.is_none()) },
         missing_members: if is_group { group.missing_members } else { 0 },
+        lost: if is_group { group.wanted.short(group.members).unwrap_or_default() } else { 0 },
+        wanted: match group.wanted {
+            Wanted::Exactly(wanted) if is_group => Some(wanted),
+            Wanted::Exactly(_) | Wanted::Any | Wanted::Unknown => None,
+        },
         unit: unit(&group.asset_type),
         holds_assets: impact.asset_count,
         holds_groups: impact.groups.len() as u32,
         holds_teams: impact.teams.iter().filter(|team| team.team.is_some()).count() as u32,
+        needs_total: needs.len() as u32,
+        needed_by_total: needed_by.len() as u32,
         needs: connections(graph, needs.into_iter(), |link| link.to, &mut proofs),
         needed_by: connections(graph, needed_by.into_iter(), |link| link.from, &mut proofs),
-        calls_unknown: is_group && calls_unknown(graph, ix),
+        calls_unknown: is_group && graph.calls_unknown(ix),
         view: view_ref(graph, graph.choose_view(ix).open),
         name: row.name,
         namespace: row.namespace,
+        addresses: if is_group {
+            group.addresses.iter().map(|address| address.to_string()).collect()
+        } else {
+            Vec::new()
+        },
         labels: row.labels,
         first_seen_at: row.first_seen_at,
         last_seen_at: row.last_seen_at,
@@ -256,6 +301,43 @@ pub async fn one(_: Viewer, State(app): State<App>, id: Result<Path<AssetId>, Pa
         graph_version: copy.pulse.version,
         synced_at: copy.pulse.synced_at,
     }))
+}
+
+/// The longest note. Longer ones belong behind the link.
+const LONGEST_NOTE: usize = 2_000;
+
+#[derive(Debug, Deserialize, ToSchema)]
+pub struct NoteInput {
+    /// Up to 2,000 characters.
+    #[serde(default)]
+    pub text: String,
+    /// An `http` or `https` address, without a password.
+    #[serde(default)]
+    pub link: Option<String>,
+}
+
+/// Write down what to do when an asset fails. Empty text without a link takes the note away
+#[utoipa::path(put, path = "/api/assets/{id}/note", tag = "Assets", params(("id" = String, Path)), request_body = NoteInput,
+    responses((status = 204), (status = 404, body = ErrorBody), (status = 422, body = ErrorBody)))]
+pub async fn set_note(
+    Editor(person): Editor,
+    State(app): State<App>,
+    id: Result<Path<AssetId>, PathRejection>,
+    body: Result<Json<NoteInput>, JsonRejection>,
+) -> Result<StatusCode, ApiError> {
+    let (Path(id), Json(NoteInput { text, link })) = (id?, body?);
+    let text = text.replace("\r\n", "\n");
+    let text = text.trim();
+    let strange = |letter: char| letter.is_control() && !matches!(letter, '\n' | '\t');
+    if text.chars().count() > LONGEST_NOTE || text.chars().any(strange) {
+        return Err(ApiError::bad_input("bad_note", "Write at most 2,000 characters. Put the rest behind the link."));
+    }
+    let link = link.as_deref().map(str::trim).filter(|link| !link.is_empty()).map(checked_link).transpose()?;
+    app.store().set_note(id, text, link.as_deref(), person.actor(), now()).await.map_err(|error| {
+        let missing = ("asset_not_found", "This asset does not exist any more, or it belongs to a group.");
+        ApiError::store(error, missing, missing)
+    })?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 /// Remove an asset that is missing. One that is still there comes back with the next sync, so it stays
@@ -366,6 +448,9 @@ pub struct Member {
     pub runs_on: Vec<String>,
     #[serde(with = "time::serde::rfc3339")]
     pub first_seen_at: OffsetDateTime,
+    /// The last sync that saw it. After a partial sync, that can be an older one.
+    #[serde(with = "time::serde::rfc3339")]
+    pub last_seen_at: OffsetDateTime,
     #[serde(with = "time::serde::rfc3339::option")]
     pub missing_since: Option<OffsetDateTime>,
 }
@@ -380,9 +465,18 @@ pub struct Members {
     pub total: u64,
     /// The place of the first item, starting at 1. Zero when there are none.
     pub first: u64,
+    /// How many are left out, because others have taken their place or because they are not needed any more.
+    pub replaced: u32,
     pub graph_version: i64,
     #[serde(with = "time::serde::rfc3339::option")]
     pub synced_at: Option<OffsetDateTime>,
+}
+
+/// Which members of a group are shown. A group that has as many as it should has lost none: the ones that are gone were
+/// replaced, or are not needed now. In any other group, whoever is gone is shown among the others.
+pub fn whole(group: Option<&Group>) -> Option<bool> {
+    let is_whole = group.is_some_and(|group| group.wanted.short(group.members) == Some(0));
+    is_whole.then_some(false)
 }
 
 fn member_page(cursor: Option<&str>) -> Result<MemberPage, ApiError> {
@@ -409,8 +503,9 @@ pub async fn members(
 ) -> Answer<Members> {
     let (Path(id), Query(query)) = (id?, query?);
     let copy = app.copy();
-    copy.find(id).ok_or_else(gone)?;
-    let filter = MemberFilter { words: text::search_words(&query.q), only_missing: query.missing };
+    let group = copy.graph.group(copy.find(id).ok_or_else(gone)?);
+    let missing = if query.missing { Some(true) } else { whole(group) };
+    let filter = MemberFilter { words: text::search_words(&query.q), missing };
     let page = member_page(query.cursor.as_deref())?;
     let limit = page_size(query.limit);
     let rows = app.store().members(id, &filter, &page, limit as i64).await?;
@@ -421,6 +516,7 @@ pub async fn members(
         next: rows.last().filter(|_| before + shown < total).map(|row| format!("after:{}:{}", row.id, row.search_name)),
         previous: rows.first().filter(|_| before > 0).map(|row| format!("before:{}:{}", row.id, row.search_name)),
         first: if shown == 0 { 0 } else { before + 1 },
+        replaced: group.filter(|_| missing == Some(false)).map_or(0, |group| group.missing_members),
         total,
         items: rows
             .into_iter()
@@ -429,6 +525,7 @@ pub async fn members(
                 name: row.name,
                 runs_on: row.hosts,
                 first_seen_at: row.first_seen_at,
+                last_seen_at: row.last_seen_at,
                 missing_since: row.missing_since,
             })
             .collect(),

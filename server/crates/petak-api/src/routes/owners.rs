@@ -15,9 +15,11 @@ use axum::{
 };
 use petak_core::{
     city,
-    graph::TeamInput,
+    graph::{Group, Ix, TeamInput},
     ids::{AssetId, RuleId, TeamId},
+    impact::Holds,
     owners::{self, Field, Reason, Rule},
+    snapshot::NAMESPACE_LABEL,
     suggest::Suggester,
     text,
 };
@@ -30,13 +32,13 @@ use uuid::Uuid;
 use crate::{
     app::{App, Copy, now},
     auth::{Admin, Editor, Viewer},
-    dto::{FlowRef, GroupRef, ListQuery, TeamRef, cleaned, group_ref, page_size, team_ref},
+    dto::{FlowRef, GroupRef, ListQuery, TeamRef, cleaned, group_ref, group_refs, page_size, team_ref},
     error::{Answer, ApiError, ErrorBody},
     routes::city::{CityDistrict, CityLine, CityMap, map},
 };
 
 /// Owners that can be set at once.
-const BATCH: usize = 200;
+const BATCH: usize = 1_000;
 const RULES: usize = 1_000;
 const PATTERNS: usize = 200;
 
@@ -52,6 +54,8 @@ pub struct Suggested {
 #[serde(rename_all = "camelCase")]
 pub struct UnownedItem {
     pub group: GroupRef,
+    /// What belongs to it and has no owner either, such as the Service in front of a workload. Give them the same one.
+    pub with: Vec<GroupRef>,
     /// Assets that are affected when it fails.
     pub holds_assets: u64,
     pub holds_groups: u32,
@@ -65,7 +69,7 @@ pub struct UnownedList {
     /// Highest impact first.
     pub items: Vec<UnownedItem>,
     pub next: Option<String>,
-    /// How many groups without an owner fit the filter.
+    /// How many of them fit the filter. An application counts once, with everything that belongs to it.
     pub total: u64,
     /// How many assets have no owner, without the filter.
     pub assets: u64,
@@ -85,10 +89,14 @@ pub async fn unowned(
     let copy = app.copy();
     let graph = &copy.graph;
     let words = text::search_words(&query.q);
-    let nobody = || graph.owned_by(None).filter_map(|ix| Some((ix, graph.group(ix)?)));
-    let mut all: Vec<_> =
-        nobody().filter(|(ix, _)| copy.fits(*ix, &words)).map(|(ix, group)| (copy.holds_of(ix), ix, group)).collect();
-    all.sort_by_key(|(holds, ix, _)| (Reverse(*holds), *ix));
+    let nobody: Vec<Ix> = graph.owned_by(None).collect();
+    let mut all: Vec<(Holds, Vec<Ix>)> = graph
+        .by_application(&nobody)
+        .into_iter()
+        .filter(|parts| parts.iter().any(|ix| copy.fits(*ix, &words)))
+        .map(|parts| (parts.iter().map(|ix| copy.holds_of(*ix)).max().unwrap_or_default(), parts))
+        .collect();
+    all.sort_by_key(|(holds, parts)| (Reverse(*holds), parts.first().copied()));
     let limit = page_size(query.limit);
     let total = all.len();
     let start = query.cursor.as_deref().and_then(|cursor| cursor.parse::<usize>().ok()).unwrap_or_default().min(total);
@@ -98,18 +106,23 @@ pub async fn unowned(
             .into_iter()
             .skip(start)
             .take(limit)
-            .map(|(holds, ix, group)| UnownedItem {
-                group: group_ref(graph, group),
-                holds_assets: holds.assets,
-                holds_groups: holds.groups,
-                suggestion: suggester.suggest(ix).and_then(|suggestion| {
-                    Some(Suggested { team: team_ref(graph, Some(suggestion.team))?, reason: suggestion.reason })
-                }),
+            .filter_map(|(holds, parts)| {
+                let (first, others) = parts.split_first()?;
+                Some(UnownedItem {
+                    group: group_ref(graph, graph.group(*first)?),
+                    with: group_refs(graph, others),
+                    holds_assets: holds.assets,
+                    holds_groups: holds.groups,
+                    // Callers call the Service, so the clue is often there and not at the workload.
+                    suggestion: parts.iter().find_map(|ix| suggester.suggest(*ix)).and_then(|suggestion| {
+                        Some(Suggested { team: team_ref(graph, Some(suggestion.team))?, reason: suggestion.reason })
+                    }),
+                })
             })
             .collect(),
         next: (start + limit < total).then(|| (start + limit).to_string()),
         total: total as u64,
-        assets: nobody().map(|(_, group)| group.assets()).sum(),
+        assets: nobody.iter().filter_map(|ix| graph.group(*ix)).map(Group::assets).sum(),
         graph_version: copy.pulse.version,
         synced_at: copy.pulse.synced_at,
     }))
@@ -134,7 +147,7 @@ pub struct OwnerChoice {
 
 #[derive(Debug, Deserialize, ToSchema)]
 pub struct OwnerChoices {
-    /// At most 200.
+    /// At most 1,000.
     pub items: Vec<OwnerChoice>,
 }
 
@@ -150,11 +163,12 @@ async fn assign(
         }
     }
     let missing = ("asset_not_found", "This asset does not exist any more, or it belongs to a group.");
-    app.store()
+    let owners = app
+        .store()
         .assign(choices, person.actor(), now())
         .await
         .map_err(|error| ApiError::store(error, missing, missing))?;
-    app.refresh().await?;
+    app.patch(|graph| graph.with_some_owners(&owners)).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -264,11 +278,14 @@ pub struct RuleList {
     pub synced_at: Option<OffsetDateTime>,
 }
 
-/// "namespace payment-prod, payment-staging"
+/// "namespace payment-prod, payment-staging", or "namespace label team=payment"
 pub fn rule_words(rule: &Rule) -> String {
     let patterns = rule.patterns.join(", ");
     match &rule.field {
-        Field::Label { key } => format!("label {key}={patterns}"),
+        Field::Label { key } => match key.strip_prefix(NAMESPACE_LABEL) {
+            Some(key) => format!("namespace label {key}={patterns}"),
+            None => format!("label {key}={patterns}"),
+        },
         Field::Namespace | Field::Name | Field::Type | Field::Source => format!("{} {patterns}", rule.field.id()),
     }
 }
@@ -341,6 +358,7 @@ fn tried(copy: &Copy, inputs: &[RuleInput]) -> Result<Tried, ApiError> {
             id: team.id,
             name: team.name.to_string(),
             channel: team.channel.as_deref().map(str::to_owned),
+            link: team.link.as_deref().map(str::to_owned),
             city_slot: team.city_slot,
         })
         .collect();
@@ -355,7 +373,7 @@ fn tried(copy: &Copy, inputs: &[RuleInput]) -> Result<Tried, ApiError> {
                     None => {
                         let id = TeamId(Uuid::from_u128(1 + row as u128));
                         let slot = city::free_slot(teams.iter().filter_map(|team| team.city_slot));
-                        teams.push(TeamInput { id, name, channel: None, city_slot: Some(slot) });
+                        teams.push(TeamInput { id, name, channel: None, link: None, city_slot: Some(slot) });
                         id
                     }
                 }

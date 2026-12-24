@@ -20,7 +20,7 @@ metadata:
   name: petak-collector
 rules:
   - apiGroups: [""]
-    resources: [nodes, persistentvolumeclaims, pods, services]
+    resources: [namespaces, nodes, persistentvolumeclaims, pods, services]
     verbs: [get, list, watch]
   - apiGroups: [apps]
     resources: [daemonsets, deployments, replicasets, statefulsets]
@@ -32,7 +32,7 @@ rules:
     resources: [endpointslices]
     verbs: [get, list, watch]
   - apiGroups: [networking.k8s.io]
-    resources: [ingresses]
+    resources: [ingresses, networkpolicies]
     verbs: [get, list, watch]
   - apiGroups: [gateway.networking.k8s.io]
     resources: [gateways, httproutes]

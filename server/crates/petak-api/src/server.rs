@@ -41,7 +41,9 @@ impl Modify for SignIn {
     fn modify(&self, api: &mut utoipa::openapi::OpenApi) {
         let parts = api.components.get_or_insert_with(Default::default);
         parts.add_security_scheme("session", SecurityScheme::ApiKey(ApiKey::Cookie(ApiKeyValue::new(COOKIE))));
-        parts.add_security_scheme("source_token", SecurityScheme::Http(Http::new(HttpAuthScheme::Bearer)));
+        for token in ["source_token", "bot_token"] {
+            parts.add_security_scheme(token, SecurityScheme::Http(Http::new(HttpAuthScheme::Bearer)));
+        }
     }
 }
 

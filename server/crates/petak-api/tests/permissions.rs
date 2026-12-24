@@ -17,9 +17,11 @@ enum Needs {
     Role(Role),
     /// The token of a source, and nothing else.
     Token,
+    /// Anyone who is signed in, or the token of a bot.
+    Asker,
 }
 
-use Needs::{Nothing, Token};
+use Needs::{Asker, Nothing, Token};
 const VIEWER: Needs = Needs::Role(Role::Viewer);
 const EDITOR: Needs = Needs::Role(Role::Editor);
 const ADMIN: Needs = Needs::Role(Role::Admin);
@@ -45,7 +47,22 @@ const TABLE: &[(&str, &str, Needs)] = &[
     ("delete", "/api/assets/{id}", ADMIN),
     ("get", "/api/assets/{id}/impact", VIEWER),
     ("get", "/api/assets/{id}/members", VIEWER),
+    ("get", "/api/assets/{id}/changes", VIEWER),
+    ("get", "/api/changes", VIEWER),
+    ("get", "/api/changes/days", VIEWER),
+    ("get", "/api/weak-spots", VIEWER),
+    ("get", "/api/missing", VIEWER),
+    ("delete", "/api/missing", ADMIN),
+    ("get", "/api/impact", VIEWER),
+    ("get", "/api/export/{list}", VIEWER),
     ("put", "/api/assets/{id}/owner", EDITOR),
+    ("put", "/api/assets/{id}/note", EDITOR),
+    ("put", "/api/assets/{id}/calls", EDITOR),
+    ("get", "/api/unknown-calls", VIEWER),
+    ("get", "/api/ask", Asker),
+    ("get", "/api/bots", ADMIN),
+    ("post", "/api/bots", ADMIN),
+    ("delete", "/api/bots/{id}", ADMIN),
     ("post", "/api/owners/batch", EDITOR),
     ("get", "/api/routes", VIEWER),
     ("get", "/api/routes/targets", VIEWER),
@@ -58,9 +75,11 @@ const TABLE: &[(&str, &str, Needs)] = &[
     ("patch", "/api/flows/{id}", EDITOR),
     ("delete", "/api/flows/{id}", EDITOR),
     ("post", "/api/edges", EDITOR),
+    ("post", "/api/edges/batch", EDITOR),
     ("delete", "/api/edges/{id}", EDITOR),
     ("get", "/api/sources", VIEWER),
     ("post", "/api/sources", ADMIN),
+    ("patch", "/api/sources/{id}", ADMIN),
     ("delete", "/api/sources/{id}", ADMIN),
     ("post", "/api/sources/{id}/token", ADMIN),
     ("get", "/api/sources/{id}/collector.yaml", ADMIN),
@@ -104,12 +123,14 @@ async fn every_role_gets_what_it_may_and_nothing_else() {
     let admin = server.person(Role::Admin).await;
     let source = server.post(&admin, "/api/sources", json!({ "kind": "kubernetes", "name": "cluster" })).await.ok();
     let token = source["token"].as_str().unwrap().to_owned();
+    let bot = server.post(&admin, "/api/bots", json!({ "name": "chat" })).await.ok();
     let people: BTreeMap<&str, (As, Option<Role>)> = [
         ("nobody", (As::nobody(), None)),
         ("viewer", (server.person(Role::Viewer).await, Some(Role::Viewer))),
         ("editor", (server.person(Role::Editor).await, Some(Role::Editor))),
         ("admin", (admin, Some(Role::Admin))),
         ("collector", (As::collector(&token), None)),
+        ("bot", (As::collector(bot["token"].as_str().unwrap()), None)),
         ("wrong token", (As::collector("0000"), None)),
     ]
     .into();
@@ -121,6 +142,7 @@ async fn every_role_gets_what_it_may_and_nothing_else() {
         for (name, (who, role)) in &people {
             // Nothing exists under this ID, and no body is valid, so an allowed request changes nothing.
             let path = path
+                .replace("{list}", "unowned")
                 .replace("{id}", if path.contains("sync-runs") { "0" } else { "00000000-0000-0000-0000-000000000000" });
             let body = (*method != "get").then(|| json!({ "nothing": "valid" }));
             let reply =
@@ -130,13 +152,16 @@ async fn every_role_gets_what_it_may_and_nothing_else() {
                 Nothing => true,
                 Needs::Role(needed) => role.is_some_and(|role| role >= *needed),
                 Token => *name == "collector",
+                Asker => role.is_some() || *name == "bot",
             };
             assert_eq!(!refused, allowed, "{name}: {method} {path} answered {} {}", reply.status, reply.text());
             if refused {
+                // A token at the wrong door is refused. Everywhere else a token is nobody.
+                let has_token = ["collector", "bot", "wrong token"].contains(name);
                 let expected = match needs {
-                    Token if *name == "wrong token" => StatusCode::FORBIDDEN,
-                    Nothing | Needs::Role(_) | Token if role.is_none() => StatusCode::UNAUTHORIZED,
-                    Token => StatusCode::UNAUTHORIZED,
+                    Token | Asker if has_token => StatusCode::FORBIDDEN,
+                    Token | Asker => StatusCode::UNAUTHORIZED,
+                    Nothing | Needs::Role(_) if role.is_none() => StatusCode::UNAUTHORIZED,
                     Nothing | Needs::Role(_) => StatusCode::FORBIDDEN,
                 };
                 assert_eq!(reply.status, expected, "{name}: {method} {path}");

@@ -2,7 +2,7 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, dead_code)]
 
 #[path = "../../../petak-store/tests/support/mod.rs"]
-mod database;
+pub mod database;
 
 use std::path::PathBuf;
 
@@ -81,21 +81,31 @@ impl Reply {
 }
 
 impl Server {
+    /// Nobody told it its own address, so it takes the one that a request came to.
     pub async fn new() -> Self {
         Self::with_web(None).await
     }
 
     pub async fn with_web(web: Option<PathBuf>) -> Self {
+        Self::start(web, None).await
+    }
+
+    async fn start(web: Option<PathBuf>, public_url: Option<&str>) -> Self {
         let db = Database::new().await;
-        let settings = Settings { public_url: None, collector_image: "petak:test".to_owned() };
+        let settings = Settings { public_url: public_url.map(str::to_owned), collector_image: "petak:test".to_owned() };
         let app = App::start(db.store.clone(), settings).await.expect("the app");
         let router = server::router(app.clone(), web.as_deref());
         Self { db, app, router }
     }
 
+    /// Another server on the same database.
+    pub fn over(other: &Self, router: Router) -> Self {
+        Self { db: other.db.clone(), app: other.app.clone(), router }
+    }
+
     /// A server with the demo company.
     pub async fn demo() -> Self {
-        let server = Self::new().await;
+        let server = Self::start(None, Some("https://petak.example")).await;
         petak_api::seed::demo(&server.db.store).await.expect("demo data");
         server.app.refresh().await.expect("the graph");
         server

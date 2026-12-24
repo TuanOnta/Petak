@@ -2,10 +2,15 @@
 
 mod assets;
 mod audit;
+mod bots;
+mod calls;
+mod changes;
 mod city;
+mod export;
 mod flows;
 mod home;
 mod ingest;
+mod missing;
 mod owners;
 mod paths;
 mod search;
@@ -14,10 +19,13 @@ mod sources;
 mod teams;
 mod users;
 mod views;
+mod weak;
+mod what_if;
 
 use axum::extract::DefaultBodyLimit;
 use utoipa_axum::{router::OpenApiRouter, routes};
 
+pub use changes::words as change_words;
 pub use users::checked_email;
 
 use crate::app::App;
@@ -51,6 +59,14 @@ pub fn all() -> OpenApiRouter<App> {
         .routes(routes!(assets::one, assets::remove))
         .routes(routes!(assets::impact))
         .routes(routes!(assets::members))
+        .routes(routes!(assets::set_note))
+        .routes(routes!(changes::suspects))
+        .routes(routes!(changes::list))
+        .routes(routes!(changes::days))
+        .routes(routes!(weak::list))
+        .routes(routes!(missing::list, missing::remove))
+        .routes(routes!(what_if::together))
+        .routes(routes!(export::export))
         .routes(routes!(paths::find))
         .routes(routes!(paths::targets))
         .routes(routes!(owners::unowned))
@@ -63,9 +79,15 @@ pub fn all() -> OpenApiRouter<App> {
         .routes(routes!(flows::list, flows::create))
         .routes(routes!(flows::change, flows::remove))
         .routes(routes!(flows::connect))
+        .routes(routes!(flows::connect_all))
         .routes(routes!(flows::disconnect))
+        .routes(routes!(calls::list))
+        .routes(routes!(calls::settle))
+        .routes(routes!(bots::list, bots::create))
+        .routes(routes!(bots::remove))
+        .routes(routes!(bots::ask))
         .routes(routes!(sources::list, sources::create))
-        .routes(routes!(sources::remove))
+        .routes(routes!(sources::rename, sources::remove))
         .routes(routes!(sources::replace_token))
         .routes(routes!(sources::collector_file))
         .routes(routes!(sources::accept))

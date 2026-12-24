@@ -1,6 +1,9 @@
 //! Finds an asset, a type, or a team.
 
-use std::{cmp::Reverse, collections::HashSet};
+use std::{
+    cmp::Reverse,
+    collections::{BTreeSet, HashSet},
+};
 
 use axum::{
     Json,
@@ -8,8 +11,9 @@ use axum::{
 };
 use petak_core::{
     graph::{Graph, Ix},
+    ids::AssetId,
     impact::Walker,
-    text,
+    paste, text,
 };
 use petak_store::{Found, StoreError};
 use serde::{Deserialize, Serialize};
@@ -25,6 +29,8 @@ use crate::{
 };
 
 const RESULTS: usize = 20;
+/// Names that are only nearly right. More of them would be a guess.
+const SIMILAR: usize = 5;
 /// Nobody types more than this.
 const LONGEST: usize = 300;
 /// The index of the database finds nothing shorter than this.
@@ -52,7 +58,7 @@ pub enum SearchItem {
     },
     Member {
         #[schema(value_type = String)]
-        id: petak_core::ids::AssetId,
+        id: AssetId,
         name: String,
         #[serde(rename = "type")]
         type_id: String,
@@ -64,10 +70,26 @@ pub enum SearchItem {
     },
 }
 
+/// How the results belong to the text.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, ToSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum Fit {
+    /// Every word of the text is in them.
+    Words,
+    /// Nothing has every word, but the text names these. Someone pasted an alert, or the name of a pod that is gone.
+    Named,
+    /// The text does not name anything either. These are written nearly the same.
+    Similar,
+}
+
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct SearchResults {
     pub items: Vec<SearchItem>,
+    pub fit: Fit,
+    /// The ID of the group that the text can only mean. A link in an alert opens it right away.
+    #[schema(value_type = Option<String>)]
+    pub only: Option<AssetId>,
     pub graph_version: i64,
     #[serde(with = "time::serde::rfc3339::option")]
     pub synced_at: Option<OffsetDateTime>,
@@ -103,7 +125,50 @@ async fn by_name(app: &App, copy: &Copy, words: &[String], exact: &str) -> Resul
     app.store().search(words, exact, RESULTS as i64).await
 }
 
-/// Up to 20 teams and assets, each with the view to open
+/// What someone typed or pasted, without what no name can have.
+pub fn cleaned(typed: &str) -> String {
+    typed.chars().filter(|letter| !letter.is_control()).take(LONGEST).collect()
+}
+
+/// The groups at an address in this text, and the only one when there is just one.
+pub fn at_address(copy: &Copy, typed: &str) -> Option<(Fit, Vec<Ix>, Option<Ix>)> {
+    let there = paste::addressed(&copy.graph, typed);
+    (!there.groups.is_empty()).then_some((Fit::Named, there.groups, there.only))
+}
+
+/// The one group that a path or a label means. `shop/payment` also finds everything with "shop" and "payment" somewhere
+/// in it, but whoever writes it like that means one thing.
+pub fn written(copy: &Copy, typed: &str) -> Option<Ix> {
+    let is_written = typed.contains(['/', ':', '=']);
+    is_written.then(|| paste::named(&copy.graph, copy.search_names(), typed).only).flatten()
+}
+
+/// What a text is about when nothing has every word of it.
+pub fn nearly(copy: &Copy, typed: &str) -> (Fit, Vec<Ix>, Option<Ix>) {
+    let named = paste::named(&copy.graph, copy.search_names(), typed);
+    if named.groups.is_empty() {
+        return (Fit::Similar, paste::similar(copy.search_names(), typed, SIMILAR), None);
+    }
+    (Fit::Named, named.groups, named.only)
+}
+
+/// The group that has exactly this name, or that has a member with exactly this name. When several have it, and they are
+/// the parts of one application, it is the part that holds up the others.
+fn only(graph: &Graph, items: &[SearchItem], exact: &str) -> Option<AssetId> {
+    let same: BTreeSet<Ix> = items
+        .iter()
+        .filter_map(|item| match item {
+            SearchItem::Team { .. } => None,
+            SearchItem::Group { group, .. } => (text::search_form(&group.name) == exact).then_some(group.id),
+            SearchItem::Member { name, group, .. } => (text::search_form(name) == exact).then_some(group.id),
+        })
+        .filter_map(|id| graph.find(id))
+        .collect();
+    let same: Vec<Ix> = same.into_iter().collect();
+    graph.base_of(&same).and_then(|ix| graph.group(ix)).map(|group| group.id)
+}
+
+/// Up to 20 teams and assets, each with the view to open. It also understands a line from an alert, and small mistakes
 #[utoipa::path(get, path = "/api/search", tag = "Map", params(SearchQuery), responses((status = 200, body = SearchResults)))]
 pub async fn search(
     _: Viewer,
@@ -111,13 +176,16 @@ pub async fn search(
     query: Result<Query<SearchQuery>, QueryRejection>,
 ) -> Answer<SearchResults> {
     let Query(query) = query?;
-    let typed: String = query.q.chars().filter(|letter| !letter.is_control()).take(LONGEST).collect();
+    let typed = cleaned(&query.q);
     let words = text::search_words(&typed);
     let copy = app.copy();
     let graph = &copy.graph;
     let mut items: Vec<SearchItem> = Vec::new();
-    if !words.is_empty() {
-        let found = by_name(&app, &copy, &words, &text::search_form(typed.trim())).await?;
+    let exact = text::search_form(typed.trim());
+    // An address is exact. What only has the same numbers in its name has nothing to do with it.
+    let at_address = at_address(&copy, &typed);
+    if !words.is_empty() && at_address.is_none() {
+        let found = by_name(&app, &copy, &words, &exact).await?;
         let sizes = team_sizes(graph);
         items.extend(
             graph
@@ -166,5 +234,29 @@ pub async fn search(
         }
         items.truncate(RESULTS);
     }
-    Ok(Json(SearchResults { items, graph_version: copy.pulse.version, synced_at: copy.pulse.synced_at }))
+    let mut only = only(graph, &items, &exact);
+    if only.is_none()
+        && !items.is_empty()
+        && let Some(group) = written(&copy, &typed).and_then(|ix| graph.group(ix))
+    {
+        only = Some(group.id);
+        if !items.iter().any(|item| matches!(item, SearchItem::Group { group: known, .. } if known.id == group.id)) {
+            items.extend(graph.find(group.id).and_then(|ix| group_item(graph, &mut Walker::new(graph), ix)));
+        }
+    }
+    // Whoever presses Enter gets the first one.
+    let place = items.iter().position(|item| matches!(item, SearchItem::Group { group, .. } if Some(group.id) == only));
+    if let (Some(place), Some(front)) = (place, items.iter().position(|item| !matches!(item, SearchItem::Team { .. })))
+        && let Some(part) = items.get_mut(front..=place)
+    {
+        part.rotate_right(1);
+    }
+    let mut fit = Fit::Words;
+    if items.is_empty() && !words.is_empty() {
+        let (how, groups, one) = at_address.unwrap_or_else(|| nearly(&copy, &typed));
+        (fit, only) = (how, one.and_then(|ix| graph.group(ix)).map(|group| group.id));
+        let mut walker = Walker::new(graph);
+        items.extend(groups.into_iter().take(RESULTS).filter_map(|ix| group_item(graph, &mut walker, ix)));
+    }
+    Ok(Json(SearchResults { items, fit, only, graph_version: copy.pulse.version, synced_at: copy.pulse.synced_at }))
 }

@@ -10,7 +10,7 @@ use serde::Serialize;
 use utoipa::ToSchema;
 
 use crate::{
-    app::{App, now},
+    app::App,
     auth::Collector,
     error::{Answer, ApiError, ErrorBody},
 };
@@ -38,12 +38,12 @@ pub async fn snapshot(
     let Json(snapshot) = body?;
     // One source must not say anything about the assets of another.
     let foreign = |end: &End| matches!(end, End::Other(_));
-    if snapshot.edges.iter().any(|edge| foreign(&edge.from) || foreign(&edge.to))
+    if snapshot.edges.iter().chain(&snapshot.clues).any(|edge| foreign(&edge.from) || foreign(&edge.to))
         || snapshot.assets.iter().any(|asset| asset.team.is_some())
     {
         return Err(ApiError::bad_input("not_yours", "A collector can only send what it sees in its own cluster."));
     }
-    let done = app.store().sync(source, snapshot, now()).await.map_err(|error| match error {
+    let done = app.sync(source, snapshot).await.map_err(|error| match error {
         StoreError::NotFound => ApiError::not_allowed("This source was deleted."),
         StoreError::Database(_)
         | StoreError::Migrate(_)
@@ -51,7 +51,6 @@ pub async fn snapshot(
         | StoreError::Taken
         | StoreError::Busy => error.into(),
     })?;
-    app.refresh().await?;
     tracing::info!(%source, seen = done.seen, complete = done.complete, "a snapshot was saved");
     Ok(Json(Received {
         complete: done.complete,

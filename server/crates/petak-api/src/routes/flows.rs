@@ -9,22 +9,25 @@ use axum::{
     http::StatusCode,
 };
 use petak_core::{
+    graph::EdgeInput,
     ids::{AssetId, EdgeId, FlowId},
     snapshot::Evidence,
     types::EdgeKind,
 };
-use petak_store::{FlowRow, NewFlow, StoreError};
+use petak_store::{FlowRow, NewEdge, NewFlow, StoreError};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
 use crate::{
     app::{App, now},
-    auth::{Editor, Viewer},
+    auth::{Editor, Person, Viewer},
     dto::cleaned,
     error::{Answer, ApiError, ErrorBody},
 };
 
 const EDGES: usize = 5_000;
+/// The most connections that one request adds.
+const BATCH: usize = 200;
 
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
@@ -158,15 +161,19 @@ pub struct Created {
     pub id: String,
 }
 
-/// Add a connection that no source can see
-#[utoipa::path(post, path = "/api/edges", tag = "Connections", request_body = ConnectionInput,
-    responses((status = 201, body = Created), (status = 404, body = ErrorBody), (status = 409, body = ErrorBody), (status = 422, body = ErrorBody)))]
-pub async fn connect(
-    Editor(person): Editor,
-    State(app): State<App>,
-    body: Result<Json<ConnectionInput>, JsonRejection>,
-) -> Result<(StatusCode, Json<Created>), ApiError> {
-    let Json(input) = body?;
+#[derive(Debug, Deserialize, ToSchema)]
+pub struct ConnectionInputs {
+    pub items: Vec<ConnectionInput>,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct CreatedAll {
+    /// In the order of the request.
+    pub ids: Vec<String>,
+}
+
+/// What a person wrote, as a connection that can be saved.
+fn checked(input: ConnectionInput, person: &Person) -> Result<NewEdge, ApiError> {
     if input.from == input.to {
         return Err(ApiError::bad_input("same_asset", "An asset cannot be connected to itself."));
     }
@@ -182,16 +189,54 @@ pub async fn connect(
         ConnectionKind::RunsOn => EdgeKind::RunsOn,
     };
     let evidence = Evidence { over, found_in: Some(format!("Added by {}", person.name)), object: None };
-    let id =
-        app.store().add_edge(input.from, input.to, kind, &evidence, person.actor(), now()).await.map_err(|error| {
-            ApiError::store(
-                error,
-                ("asset_not_found", "One of these assets does not exist any more, or it belongs to a group."),
-                ("connection_exists", "Someone already added this connection."),
-            )
-        })?;
-    app.refresh().await?;
-    Ok((StatusCode::CREATED, Json(Created { id: id.to_string() })))
+    Ok(NewEdge { from: input.from, to: input.to, kind, evidence })
+}
+
+async fn add(app: &App, person: &Person, inputs: Vec<ConnectionInput>) -> Result<Vec<EdgeId>, ApiError> {
+    let edges = inputs.into_iter().map(|input| checked(input, person)).collect::<Result<Vec<_>, _>>()?;
+    let ids = app.store().add_edges(&edges, person.actor(), now()).await.map_err(|error| {
+        ApiError::store(
+            error,
+            ("asset_not_found", "One of these assets does not exist any more, or it belongs to a group."),
+            ("connection_exists", "Someone already added this connection."),
+        )
+    })?;
+    let added: Vec<EdgeInput> = ids
+        .iter()
+        .zip(&edges)
+        .map(|(id, edge)| EdgeInput { id: *id, from: edge.from, to: edge.to, kind: edge.kind, flows: Vec::new() })
+        .collect();
+    app.patch_connections(|graph| graph.with_edges(&added, &[])).await?;
+    Ok(ids)
+}
+
+/// Add a connection that no source can see
+#[utoipa::path(post, path = "/api/edges", tag = "Connections", request_body = ConnectionInput,
+    responses((status = 201, body = Created), (status = 404, body = ErrorBody), (status = 409, body = ErrorBody), (status = 422, body = ErrorBody)))]
+pub async fn connect(
+    Editor(person): Editor,
+    State(app): State<App>,
+    body: Result<Json<ConnectionInput>, JsonRejection>,
+) -> Result<(StatusCode, Json<Created>), ApiError> {
+    let Json(input) = body?;
+    let ids = add(&app, &person, vec![input]).await?;
+    Ok((StatusCode::CREATED, Json(Created { id: ids.first().map(EdgeId::to_string).unwrap_or_default() })))
+}
+
+/// Add several connections at once. All of them are saved, or none
+#[utoipa::path(post, path = "/api/edges/batch", tag = "Connections", request_body = ConnectionInputs,
+    responses((status = 201, body = CreatedAll), (status = 404, body = ErrorBody), (status = 409, body = ErrorBody), (status = 422, body = ErrorBody)))]
+pub async fn connect_all(
+    Editor(person): Editor,
+    State(app): State<App>,
+    body: Result<Json<ConnectionInputs>, JsonRejection>,
+) -> Result<(StatusCode, Json<CreatedAll>), ApiError> {
+    let Json(ConnectionInputs { items }) = body?;
+    if items.is_empty() || items.len() > BATCH {
+        return Err(ApiError::bad_input("bad_batch", format!("Add between 1 and {BATCH} connections at once.")));
+    }
+    let ids = add(&app, &person, items).await?;
+    Ok((StatusCode::CREATED, Json(CreatedAll { ids: ids.iter().map(EdgeId::to_string).collect() })))
 }
 
 /// Remove a connection that a person added
@@ -211,6 +256,6 @@ pub async fn disconnect(
         .remove_edge(id, person.actor(), now())
         .await
         .map_err(|error| ApiError::store(error, missing, missing))?;
-    app.refresh().await?;
+    app.patch_connections(|graph| graph.with_edges(&[], &[id])).await?;
     Ok(StatusCode::NO_CONTENT)
 }

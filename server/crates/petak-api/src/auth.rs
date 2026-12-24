@@ -1,5 +1,10 @@
 //! Who is asking, and what they may do. Every endpoint names the role it needs as an argument.
 
+use std::{
+    hash::{BuildHasher, RandomState},
+    time::Duration,
+};
+
 use argon2::{
     Argon2,
     password_hash::{PasswordHasher, PasswordVerifier, phc::PasswordHash},
@@ -13,6 +18,10 @@ use petak_store::{Actor, Session};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use subtle::ConstantTimeEq;
+use tokio::{
+    sync::{Mutex, MutexGuard, Semaphore, SemaphorePermit},
+    time::timeout,
+};
 use utoipa::ToSchema;
 
 use crate::{
@@ -88,6 +97,16 @@ pub struct Admin(pub Person);
 /// A collector that sends snapshots for one source. It is not a person and can do nothing else.
 #[derive(Clone, Copy, Debug)]
 pub struct Collector(pub SourceId);
+
+/// May ask what is affected when something fails: anyone who is signed in, or a bot with its token. A bot is not a
+/// person and can do nothing else.
+#[derive(Clone, Copy, Debug)]
+pub struct Asker;
+
+/// What stands behind `Bearer`, when a program sends a token.
+fn bearer(headers: &HeaderMap) -> Option<&str> {
+    headers.get(header::AUTHORIZATION)?.to_str().ok()?.strip_prefix("Bearer ").map(str::trim)
+}
 
 /// The value of the session cookie, when there is one.
 pub fn session_token(headers: &HeaderMap) -> Option<&str> {
@@ -165,13 +184,7 @@ where
 
     async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, ApiError> {
         let refused = || ApiError::not_allowed("This needs the token of a source.");
-        let token = parts
-            .headers
-            .get(header::AUTHORIZATION)
-            .and_then(|value| value.to_str().ok())
-            .and_then(|value| value.strip_prefix("Bearer "))
-            .ok_or_else(ApiError::not_signed_in)?;
-        let hash = hash_token(token.trim());
+        let hash = hash_token(bearer(&parts.headers).ok_or_else(ApiError::not_signed_in)?);
         // Every hash is compared, and every comparison takes the same time.
         let mut found = None;
         for (source, stored) in App::from_ref(state).store().token_hashes().await? {
@@ -180,6 +193,24 @@ where
             }
         }
         found.map(Self).ok_or_else(refused)
+    }
+}
+
+impl<S> FromRequestParts<S> for Asker
+where
+    App: FromRef<S>,
+    S: Send + Sync,
+{
+    type Rejection = ApiError;
+
+    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, ApiError> {
+        let Some(token) = bearer(&parts.headers) else {
+            return allowed(parts, state, Role::Viewer).await.map(|_| Self);
+        };
+        if App::from_ref(state).store().is_bot(&hash_token(token), now()).await? {
+            return Ok(Self);
+        }
+        Err(ApiError::not_allowed("This needs the token of a bot."))
     }
 }
 
@@ -205,6 +236,53 @@ pub async fn hash_password(password: String) -> Result<String, ApiError> {
     .ok()
     .and_then(Result::ok)
     .ok_or_else(ApiError::broken)
+}
+
+/// So many passwords are checked at the same moment. Each one needs 19 MB while it is checked.
+const AT_ONCE: usize = 4;
+/// Accounts in the same lane wait for each other. A check is so short that nobody notices.
+const LANES: usize = 64;
+/// Longer than this, nobody waits in line.
+const PATIENCE: Duration = Duration::from_secs(10);
+
+/// Lets passwords through one after the other for each account. So sending many guesses at once does not get around the
+/// wait after a wrong one, and a flood of them does not fill the memory.
+#[derive(Debug)]
+pub struct Turnstile {
+    lanes: Vec<Mutex<()>>,
+    /// Random, so that nobody can find accounts that share a lane.
+    lane_of: RandomState,
+    seats: Semaphore,
+}
+
+/// Held while one password is checked.
+pub struct Turn<'a> {
+    _lane: MutexGuard<'a, ()>,
+    _seat: SemaphorePermit<'a>,
+}
+
+impl Default for Turnstile {
+    fn default() -> Self {
+        Self {
+            lanes: (0..LANES).map(|_| Mutex::new(())).collect(),
+            lane_of: RandomState::new(),
+            seats: Semaphore::new(AT_ONCE),
+        }
+    }
+}
+
+impl Turnstile {
+    pub async fn enter(&self, email: &str) -> Result<Turn<'_>, ApiError> {
+        let place = self.lane_of.hash_one(email) % self.lanes.len() as u64;
+        let lane = self.lanes.get(place as usize).ok_or_else(ApiError::broken)?;
+        timeout(PATIENCE, async {
+            let lane = lane.lock().await;
+            let seat = self.seats.acquire().await.map_err(|_| ApiError::broken())?;
+            Ok(Turn { _lane: lane, _seat: seat })
+        })
+        .await
+        .map_err(|_| ApiError::wait(PATIENCE.as_secs()))?
+    }
 }
 
 /// Takes as long without an account as with one, so the time does not tell who has an account.

@@ -13,7 +13,6 @@ use petak_core::{
     graph::{FlowIx, Graph, Ix, TeamIx},
     ids::{AssetId, FlowId, TeamId},
     impact::{Holds, Start, Walker},
-    types::EdgeKind,
     view::{Building, Line, Owner, Part, View, Weight},
 };
 use serde::{Deserialize, Serialize};
@@ -58,9 +57,14 @@ pub struct ViewBuilding {
     /// The ID of the asset, or the part of a combined building.
     pub id: String,
     pub name: String,
+    /// Where it is, when another building on this map has the same name.
+    pub within: Option<String>,
     #[serde(rename = "type")]
     pub type_id: String,
     pub type_name: String,
+    /// On a map with little room, a workload also stands for what belongs to it, such as the Service with the same name.
+    /// These are the names of the types, each one once.
+    pub with: Vec<String>,
     /// An ID from the technology list, when it is known.
     pub technology: Option<String>,
     /// The ID of its district.
@@ -122,8 +126,11 @@ pub struct CallTeam {
     /// `None` means that nobody owns these groups, so there is nobody to call.
     pub team: Option<TeamRef>,
     pub distance: u32,
-    /// How many affected groups it owns. `groups` lists the nearest ones.
+    /// How many affected assets it owns.
+    pub asset_count: u64,
+    /// How many affected things it owns. A workload and a Service with the same name next to it are one.
     pub group_count: u32,
+    /// The nearest ones.
     pub groups: Vec<GroupName>,
 }
 
@@ -190,7 +197,7 @@ pub struct ViewQuery {
     pub part: Option<String>,
 }
 
-fn district_id(graph: &Graph, team: Owner) -> String {
+pub fn district_id(graph: &Graph, team: Owner) -> String {
     team.and_then(|team| graph.team(team)).map_or_else(|| "nobody".to_owned(), |team| team.id.to_string())
 }
 
@@ -242,8 +249,23 @@ impl Selection {
     }
 }
 
-pub fn building(graph: &Graph, one: &Building, holds: &[Holds], selection: &Selection) -> ViewBuilding {
-    let groups = || one.groups.iter().filter_map(|ix| graph.group(*ix));
+pub fn buildings(graph: &Graph, all: &[Building], holds: &[Holds], selection: &Selection) -> Vec<ViewBuilding> {
+    // The Service in front of a workload has the same name at the same place, and its shape tells it apart.
+    let there: Vec<Ix> =
+        all.iter().filter(|one| one.part.is_none()).filter_map(|one| one.groups.first()).copied().collect();
+    let within = |one: &Building| one.groups.first().and_then(|ix| graph.within_these(*ix, &there));
+    all.iter()
+        .map(|one| ViewBuilding {
+            within: if one.part.is_none() { within(one) } else { None },
+            ..building(graph, one, holds, selection)
+        })
+        .collect()
+}
+
+fn building(graph: &Graph, one: &Building, holds: &[Holds], selection: &Selection) -> ViewBuilding {
+    // An application looks like the workload, which is the first of its groups.
+    let looks = if one.part.is_none() { 1 } else { usize::MAX };
+    let groups = || one.groups.iter().take(looks).filter_map(|ix| graph.group(*ix));
     let first = groups().next();
     let distance = one.groups.iter().filter_map(|ix| selection.hit.get(ix)).min().copied();
     let state =
@@ -258,6 +280,17 @@ pub fn building(graph: &Graph, one: &Building, holds: &[Holds], selection: &Sele
     ViewBuilding {
         id: building_id(graph, one),
         name: graph.part_name(one),
+        within: None,
+        with: one
+            .groups
+            .iter()
+            .skip(looks)
+            .filter_map(|ix| graph.group(*ix))
+            .map(|group| group.asset_type.name())
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .map(str::to_owned)
+            .collect(),
         // A mix of types is shown as a plain group of assets.
         type_id: if same_type { first.map_or("unknown", |group| group.asset_type.id()) } else { "asset-group" }
             .to_owned(),
@@ -350,17 +383,21 @@ pub fn call_teams(graph: &Graph, impact: &petak_core::impact::Impact) -> Vec<Cal
     impact
         .teams
         .iter()
-        .map(|team| CallTeam {
-            team: team_ref(graph, team.team),
-            distance: team.distance,
-            group_count: team.groups.len() as u32,
-            groups: team
-                .groups
-                .iter()
-                .take(CALL_NAMES)
-                .filter_map(|ix| graph.group(*ix))
-                .map(|group| GroupName { id: group.id, name: group.name.to_string() })
-                .collect(),
+        .map(|team| {
+            let things = graph.by_name_once(&team.groups);
+            let named = things.get(..CALL_NAMES).unwrap_or(&things);
+            CallTeam {
+                team: team_ref(graph, team.team),
+                distance: team.distance,
+                asset_count: team.assets,
+                group_count: things.len() as u32,
+                groups: named
+                    .iter()
+                    .filter_map(|ix| graph.group(*ix))
+                    .zip(graph.names(named))
+                    .map(|(group, name)| GroupName { id: group.id, name })
+                    .collect(),
+            }
         })
         .collect()
 }
@@ -395,14 +432,8 @@ fn impact(copy: &Copy, owner: Owner, part: Option<&Part>, selected: Ix, selectio
         partly_hosted: partly(graph, &impact),
         better_view: (choice.most_shown > shown && (choice.most != owner || part.is_some()))
             .then(|| view_ref(graph, choice.most)),
-        calls_unknown: calls_unknown(graph, selected),
+        calls_unknown: graph.calls_unknown(selected),
     })
-}
-
-/// True for software without a single outgoing `calls` edge.
-pub fn calls_unknown(graph: &Graph, ix: Ix) -> bool {
-    graph.group(ix).is_some_and(|group| group.asset_type.is_workload())
-        && !graph.needs(ix).flat_map(|link| &link.edges).any(|edge| edge.kind == EdgeKind::Calls)
 }
 
 fn view(copy: &Copy, owner: Owner, query: &ViewQuery) -> Result<TeamView, ApiError> {
@@ -442,7 +473,7 @@ fn view(copy: &Copy, owner: Owner, query: &ViewQuery) -> Result<TeamView, ApiErr
         }),
         part,
         lines: lines(graph, &view, &selection),
-        buildings: view.buildings.iter().map(|one| building(graph, one, holds, &selection)).collect(),
+        buildings: buildings(graph, &view.buildings, holds, &selection),
         graph_version: copy.pulse.version,
         synced_at: copy.pulse.synced_at,
     })

@@ -24,6 +24,7 @@ use crate::{
     auth::{self, Admin, Viewer},
     dto::cleaned,
     error::{Answer, ApiError, ErrorBody},
+    import::elsewhere,
 };
 
 const FILE: &str = include_str!("../petak-collector.yaml");
@@ -79,6 +80,9 @@ pub struct SourceItem {
     pub created_at: OffsetDateTime,
     /// `None` until the first sync has started.
     pub last_run: Option<SyncRun>,
+    /// Set when a collector used to send all the time and has stopped. It says when the last sync finished.
+    #[serde(with = "time::serde::rfc3339::option")]
+    pub quiet_since: Option<OffsetDateTime>,
 }
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -108,16 +112,17 @@ impl From<SyncRunRow> for SyncRun {
     }
 }
 
-impl From<SourceRow> for SourceItem {
-    fn from(row: SourceRow) -> Self {
+impl SourceItem {
+    fn new(row: SourceRow, assets: u64, now: OffsetDateTime) -> Self {
         Self {
+            quiet_since: row.quiet_since(now),
             id: row.id,
             kind: match row.kind {
                 SourceKind::Kubernetes => KindOfSource::Kubernetes,
                 SourceKind::Csv => KindOfSource::Csv,
             },
             name: row.name,
-            assets: row.assets.unsigned_abs(),
+            assets,
             accept_small: row.accept_small,
             created_at: row.created_at,
             last_run: row.last_run.map(SyncRun::from),
@@ -136,7 +141,14 @@ fn error(error: StoreError) -> ApiError {
 /// Every source, with its last sync and what went wrong
 #[utoipa::path(get, path = "/api/sources", tag = "Sources", responses((status = 200, body = SourceList)))]
 pub async fn list(_: Viewer, State(app): State<App>) -> Answer<SourceList> {
-    Ok(Json(SourceList { items: app.store().sources().await?.into_iter().map(SourceItem::from).collect() }))
+    let now = now();
+    let sizes = app.copy().graph.assets_by_source();
+    let item = |row: SourceRow| {
+        let assets = sizes.get(&row.id).copied().unwrap_or_default();
+        SourceItem::new(row, assets, now)
+    };
+    let items = app.store().sources().await?.into_iter().map(item).collect();
+    Ok(Json(SourceList { items }))
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
@@ -184,6 +196,10 @@ fn collector(app: &App, headers: &HeaderMap, token: &str) -> String {
         .replace("{{server}}", &quoted(&address(app, headers)))
 }
 
+fn name_of(text: &str) -> Result<String, ApiError> {
+    cleaned(text, 80).ok_or_else(|| ApiError::bad_input("bad_name", "Give the source a name of up to 80 characters."))
+}
+
 /// Add a source. A Kubernetes source gets a token, which is shown only now
 #[utoipa::path(post, path = "/api/sources", tag = "Sources", request_body = NewSource,
     responses((status = 201, body = SourceToken), (status = 409, body = ErrorBody), (status = 422, body = ErrorBody)))]
@@ -194,8 +210,7 @@ pub async fn create(
     body: Result<Json<NewSource>, JsonRejection>,
 ) -> Result<(StatusCode, Json<SourceToken>), ApiError> {
     let Json(NewSource { kind, name }) = body?;
-    let name = cleaned(&name, 80)
-        .ok_or_else(|| ApiError::bad_input("bad_name", "Give the source a name of up to 80 characters."))?;
+    let name = name_of(&name)?;
     let (kind, token) = match kind {
         KindOfSource::Kubernetes => (SourceKind::Kubernetes, Some(auth::new_token())),
         KindOfSource::Csv => (SourceKind::Csv, None),
@@ -204,6 +219,26 @@ pub async fn create(
     let id = app.store().create_source(kind, &name, hash.as_deref(), person.actor(), now()).await.map_err(error)?;
     let collector_file = token.as_deref().map(|token| collector(&app, &headers, token));
     Ok((StatusCode::CREATED, Json(SourceToken { id, token, collector_file })))
+}
+
+#[derive(Debug, Deserialize, ToSchema)]
+pub struct SourceName {
+    pub name: String,
+}
+
+/// Give a source another name. Alerts and files find a cluster by it
+#[utoipa::path(patch, path = "/api/sources/{id}", tag = "Sources", params(("id" = String, Path)), request_body = SourceName,
+    responses((status = 204), (status = 404, body = ErrorBody), (status = 409, body = ErrorBody), (status = 422, body = ErrorBody)))]
+pub async fn rename(
+    Admin(person): Admin,
+    State(app): State<App>,
+    id: Result<Path<SourceId>, PathRejection>,
+    body: Result<Json<SourceName>, JsonRejection>,
+) -> Result<StatusCode, ApiError> {
+    let (Path(id), Json(SourceName { name })) = (id?, body?);
+    app.store().rename_source(id, &name_of(&name)?, person.actor(), now()).await.map_err(error)?;
+    app.refresh().await?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 /// Delete a source and everything it brought
@@ -376,8 +411,10 @@ async fn check(
     if let Some(error) = sheet.missing_column() {
         return Ok((columns, rows, Err(error)));
     }
-    let others = app.store().look_up(&sheet.unanswered(), source).await?;
-    let checked = tokio::task::spawn_blocking(move || sheet.check(&others)).await.map_err(|_| ApiError::broken())?;
+    let ids = app.store().look_up(&sheet.unanswered(), source).await?;
+    let copy = app.copy();
+    let find = move || sheet.check(&elsewhere(&copy.graph, &ids, source));
+    let checked = tokio::task::spawn_blocking(find).await.map_err(|_| ApiError::broken())?;
     Ok((columns, rows, Ok(checked)))
 }
 
@@ -437,8 +474,7 @@ pub async fn import_csv(
     if checked.snapshot.assets.is_empty() {
         return Err(ApiError::bad_input("no_good_rows", "Every row has a problem, so there is nothing to import."));
     }
-    let done = app.store().sync(id, checked.snapshot, now()).await.map_err(error)?;
-    app.refresh().await?;
+    let done = app.sync(id, checked.snapshot).await.map_err(error)?;
     Ok(Json(CsvImport {
         seen: done.seen,
         added: done.added,
