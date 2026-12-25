@@ -39,8 +39,11 @@ dev-serve:
     cd server && cargo sqlx migrate run --source crates/petak-store/migrations
     cargo run --manifest-path server/Cargo.toml --package petak-api -- serve
 
+# Waits for the API. Otherwise the first page asks a server that is still compiling
 [private]
 dev-web:
+    @echo "The web app starts when the API answers. The first build takes a while."
+    @until curl --silent --fail --output /dev/null "http://${PETAK_LISTEN:-127.0.0.1:8080}/api/health"; do sleep 1; done
     pnpm --dir web dev
 
 # Format, lint, types, and unit tests. Run after every change
