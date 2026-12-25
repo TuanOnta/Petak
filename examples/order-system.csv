@@ -1,0 +1,9 @@
+id,name,type,team,called_by,runs_on,technology,address
+A-01,shop-lb,load balancer,Platform,,,HAProxy,shop.example
+A-02,orders,web application,Payment,shop-lb,,Java,
+A-03,invoices,batch job,Payment,,old-server,Python,
+A-04,orders-db,database,Data,orders;invoices,old-server,PostgreSQL,192.0.2.21
+A-05,orders-cache,cache,Data,orders,,Redis,
+A-06,orders-queue,queue,Data,orders;invoices,,RabbitMQ,
+A-07,old-server,server,Platform,,,Ubuntu,192.0.2.10
+A-08,label-printer-pc,workstation,,invoices,,Windows Server,192.0.2.30
