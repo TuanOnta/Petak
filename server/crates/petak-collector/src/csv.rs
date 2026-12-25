@@ -172,6 +172,17 @@ fn columns(names: Vec<String>, holds: Vec<Option<Column>>, examples: &[Vec<Strin
         .collect()
 }
 
+fn reader(text: &str, separator: u8) -> csv::Reader<&[u8]> {
+    csv::ReaderBuilder::new().flexible(true).trim(csv::Trim::All).delimiter(separator).from_reader(text.as_bytes())
+}
+
+/// What is between the columns. Excel writes semicolons in every language with a comma in its numbers. Whatever makes
+/// more columns out of the first row is right.
+fn separator(text: &str) -> u8 {
+    let columns = |separator| reader(text, separator).headers().map_or(0, csv::StringRecord::len);
+    if columns(b';') > columns(b',') { b';' } else { b',' }
+}
+
 /// Reads the file. `chosen` says what every column holds; without it, the names of the columns decide.
 /// `teams` are the names of all teams in lower case.
 pub fn read(file: &[u8], chosen: Option<Vec<Option<Column>>>, teams: &BTreeSet<String>) -> Result<Sheet, FileError> {
@@ -180,7 +191,7 @@ pub fn read(file: &[u8], chosen: Option<Vec<Option<Column>>>, teams: &BTreeSet<S
     }
     let text = std::str::from_utf8(file).map_err(|_| FileError::NotText)?;
     let text = text.strip_prefix('\u{feff}').unwrap_or(text);
-    let mut reader = csv::ReaderBuilder::new().flexible(true).trim(csv::Trim::All).from_reader(text.as_bytes());
+    let mut reader = reader(text, separator(text));
     let names: Vec<String> = reader.headers().map_err(|_| FileError::NotCsv(1))?.iter().map(str::to_owned).collect();
     if names.iter().all(String::is_empty) {
         return Err(FileError::Empty);
@@ -516,6 +527,32 @@ mod tests {
             edges,
             [(here("a-1"), here("a-2"), EdgeKind::Calls), (here("a-2"), here("server/big-host"), EdgeKind::RunsOn)]
         );
+    }
+
+    #[test]
+    fn semicolons_between_the_columns_work_too() {
+        // Excel saves files like this where people write 1,5 and not 1.5. It puts quotes around a list.
+        let commas = "name,type,called_by,address\napp,service,,\njob,service,,\ndb,database,app;job,192.0.2.1\n";
+        let semicolons = "\u{feff}name;type;called_by;address\r\napp;service;;\r\njob;service;;\r\n\
+            db;database;\"app;job\";192.0.2.1\r\n";
+        assert_eq!(sheet(semicolons).columns, sheet(commas).columns);
+        let (one, other) = (sheet(semicolons).check(&nowhere), sheet(commas).check(&nowhere));
+        assert_eq!(one.problems, []);
+        assert_eq!(one.snapshot.edges.len(), 2);
+        assert_eq!(format!("{:?}", one.snapshot), format!("{:?}", other.snapshot));
+    }
+
+    #[test]
+    fn the_first_row_says_what_is_between_the_columns() {
+        let columns = |names: &str| -> Vec<String> {
+            let file = format!("{names}\na\n");
+            sheet(&file).columns.into_iter().map(|column| column.name).collect()
+        };
+        assert_eq!(columns("name,type,used by (a;b)"), ["name", "type", "used by (a;b)"]);
+        assert_eq!(columns("name;type;ip, fqdn"), ["name", "type", "ip, fqdn"]);
+        assert_eq!(columns("\"name; or, host\",type"), ["name; or, host", "type"]);
+        assert_eq!(columns("\n\nname;type"), ["name", "type"]);
+        assert_eq!(columns("name"), ["name"]);
     }
 
     /// People start from this file, and the README explains it.

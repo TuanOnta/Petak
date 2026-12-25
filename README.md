@@ -184,7 +184,7 @@ Eight rows make this map of eight buildings. The numbers show what became of the
 Good to know:
 
 - The columns can stand in any order, and names such as `Hostname`, `Kind`, `Owner`, `IP`, or `Used by` work too.
-- petak needs commas between the columns. Excel writes semicolons in some languages, so look at the file in a text editor when petak finds no columns.
+- Commas and semicolons between the columns both work, because Excel writes semicolons in some languages. With semicolons, a list needs quotes, as in `"orders;invoices"`. Excel does that by itself.
 - Save the file as UTF-8. It can have up to 200,000 rows and 50 MB.
 - `called_by` and `runs_on` also find what is in your clusters, such as `payment-prod/payment`.
 
@@ -200,7 +200,7 @@ It leaves out that row, loads all the others, and says why. Then it also marks n
 | There is no asset called wbe | Look for a typing mistake in `called_by` or `runs_on` |
 | Several assets are called app | Write the `id` of the right one |
 | Row 2 is the same asset | Two rows have the same `id`. Without one, they have the same type and name |
-| Choose which column holds the name | There are no commas between the columns, or their names are not in the first row |
+| Choose which column holds the name | Write the names of the columns into the first row, or choose the right column on that page |
 
 </details>
 
