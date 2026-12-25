@@ -278,6 +278,16 @@ const COLUMNS = [
   ['address', 'Address'],
 ] as const;
 
+/** Two lines are enough to recognise a column. The rest of a long text shows up under a hand. */
+const Examples = ({ texts }: { texts: readonly string[] }) => {
+  const all = texts.filter(Boolean).join(', ') || 'Empty';
+  return (
+    <span className={styles.examples} title={all}>
+      {all}
+    </span>
+  );
+};
+
 const File = ({ source }: { source: Schemas['SourceItem'] | undefined }) => {
   const navigate = useNavigate();
   const [file, setFile] = useState<Blob & { name: string }>();
@@ -390,17 +400,15 @@ const File = ({ source }: { source: Schemas['SourceItem'] | undefined }) => {
         </div>
         {check && (
           <div className={styles.columns}>
-            <table className={ui.table}>
+            <table className={`${ui.table} ${styles.mapping}`}>
               <caption className="unseen">What every column holds</caption>
               <thead>
                 <tr>
-                  <th scope="col" style={{ width: '28%' }}>
+                  <th scope="col" style={{ width: '30%' }}>
                     Column
                   </th>
-                  <th scope="col" style={{ width: '38%' }}>
-                    Example
-                  </th>
-                  <th scope="col" style={{ width: '34%' }}>
+                  <th scope="col">Example</th>
+                  <th scope="col" style={{ width: 164 }}>
                     Becomes
                   </th>
                 </tr>
@@ -408,9 +416,11 @@ const File = ({ source }: { source: Schemas['SourceItem'] | undefined }) => {
               <tbody>
                 {check.columns.map((column, i) => (
                   // biome-ignore lint/suspicious/noArrayIndexKey: two columns can have the same name, but they never change places
-                  <tr key={i} className={styles.mapping}>
+                  <tr key={i}>
                     <th scope="row">{column.name || `Column ${i + 1}`}</th>
-                    <td className={ui.muted}>{column.examples.filter(Boolean).join(', ') || 'Empty'}</td>
+                    <td className={ui.muted}>
+                      <Examples texts={column.examples} />
+                    </td>
                     <td>
                       <select
                         className={ui.input}

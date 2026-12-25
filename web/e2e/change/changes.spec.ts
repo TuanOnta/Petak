@@ -111,6 +111,26 @@ test.describe('an admin', () => {
     await page.getByLabel('Choose a CSV file').setInputFiles(file);
     await expect(page.getByText('warehouse.csv, 3 rows. Check our guesses first.')).toBeVisible();
     await expect(page.getByText('Choose which column holds the name.')).toBeVisible();
+    // Every box has room for its longest word, and the arrow does not cover it, also in the smallest window.
+    for (const width of [1440, 1280]) {
+      await page.setViewportSize({ width, height: 800 });
+      const left = await page.getByRole('table', { name: 'What every column holds' }).evaluate((table) => {
+        const pen = document.createElement('canvas').getContext('2d');
+        const rooms = [...table.querySelectorAll('select')].map((box) => {
+          const { fontWeight, fontSize, fontFamily, paddingLeft, paddingRight } = getComputedStyle(box);
+          if (pen) pen.font = `${fontWeight} ${fontSize} ${fontFamily}`;
+          const longest = Math.max(...[...box.options].map((option) => pen?.measureText(option.text).width ?? 0));
+          return (
+            box.clientWidth - Number.parseFloat(paddingLeft) - Math.max(28, Number.parseFloat(paddingRight)) - longest
+          );
+        });
+        const place = table.parentElement;
+        return { box: Math.min(...rooms), table: place ? place.clientWidth - place.scrollWidth : -1 };
+      });
+      expect(left.box, `room in the boxes at ${width}`).toBeGreaterThanOrEqual(0);
+      expect(left.table, `room next to the table at ${width}`).toBeGreaterThanOrEqual(0);
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
     await expect(page.getByRole('button', { name: /^Import/ })).toBeDisabled();
     await page.getByLabel('What the host column becomes').selectOption({ label: 'Asset name' });
     await expect(page.getByText('Choose which column holds the type.')).toBeVisible();

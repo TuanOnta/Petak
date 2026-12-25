@@ -184,10 +184,30 @@
   font-size: 17px;
 }
 
+/* The boxes always have room for their longest word, and the other two columns share what is left. */
+table.mapping {
+  table-layout: fixed;
+}
+
+table.mapping th,
+table.mapping td {
+  min-width: 0;
+  padding-inline: 10px;
+}
+
+.examples {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
 .mapping select {
   height: 36px;
-  padding: 0 6px;
+  padding: 0 30px 0 10px;
   border-radius: 8px;
+  background-position: right 8px center;
 }
 
 .problems {
