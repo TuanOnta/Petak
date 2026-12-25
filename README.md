@@ -2,6 +2,8 @@
 
 **See what you run, who owns it, and what is affected when it fails.**
 
+**Website: <https://tuanonta.github.io/petak-site/>**
+
 ![A company as a city. Someone opens the Payment team and picks one old server. Everything that needs it turns yellow, and the teams to call are listed. Then two failures at once spread over the whole city.](pictures/petak.gif)
 
 *Petak* (peh-tahk) is Indonesian for a plot of land, and its first four letters, *peta*, mean map.
