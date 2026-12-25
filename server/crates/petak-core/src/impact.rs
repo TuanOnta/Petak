@@ -150,11 +150,8 @@ impl<'g> Walker<'g> {
             for caller in graph.backward(group) {
                 self.visit(caller, distance + 1);
             }
-            for link in graph.needed_by(group).filter(|link| link.hosts()) {
-                // A group with members depends on where those run, not on its own host.
-                if graph.group(link.from).is_some_and(|guest| guest.members == 0 && !guest.is_missing()) {
-                    self.visit(link.from, distance + 1);
-                }
+            for link in graph.needed_by(group).filter(|link| graph.falls_with_host(link)) {
+                self.visit(link.from, distance + 1);
             }
             for (at, hosting) in graph.hosted_on(group) {
                 let Some(gone) = self.gone.get_mut(at) else { continue };
@@ -256,7 +253,7 @@ impl Graph {
             starts.iter().flat_map(|start| self.needed_by(*start)).flat_map(|link| link.flows()).collect();
         let mut found: BTreeMap<(Option<TeamIx>, Option<TeamIx>), Crossing> = BTreeMap::new();
         for affected in &impact.groups {
-            for link in self.needs(affected.group).filter(|link| link.carries()) {
+            for link in self.needs(affected.group).filter(|link| self.spreads_along(link)) {
                 let (Some(distance), Some(needed)) = (hit.get(&link.to), self.group(link.to)) else { continue };
                 let Some(caller) = self.group(link.from).filter(|caller| caller.team != needed.team) else { continue };
                 let (from, to) = (needed.team, caller.team);

@@ -331,12 +331,12 @@ fn building(graph: &Graph, one: &Building, holds: &[Holds], selection: &Selectio
 }
 
 /// Whether the failure of the selected asset travels along a line.
-fn is_affected(line: &Line<'_>, selection: &Selection) -> bool {
-    line.links.iter().any(|link| link.carries() && selection.carries(link.from, link.to))
+fn is_affected(graph: &Graph, line: &Line<'_>, selection: &Selection) -> bool {
+    line.links.iter().any(|link| graph.spreads_along(link) && selection.carries(link.from, link.to))
 }
 
 pub fn line(graph: &Graph, buildings: &[Building], line: &Line<'_>, selection: &Selection) -> Option<ViewLine> {
-    let affected = is_affected(line, selection);
+    let affected = is_affected(graph, line, selection);
     let flows: BTreeSet<FlowIx> = line.links.iter().flat_map(|link| link.flows()).collect();
     // Flows that end at the selected asset. On a shared line, only those carry the failure.
     let ending: BTreeSet<FlowIx> =
@@ -365,7 +365,7 @@ pub fn line(graph: &Graph, buildings: &[Building], line: &Line<'_>, selection: &
 fn lines(graph: &Graph, view: &View<'_>, selection: &Selection) -> Vec<ViewLine> {
     let shown = view.drawn(|line| Weight {
         selected: line.links.iter().any(|link| [Some(link.from), Some(link.to)].contains(&selection.selected)),
-        affected: is_affected(line, selection),
+        affected: is_affected(graph, line, selection),
         flow: line.links.iter().any(|link| !link.flows().is_empty()),
         links: line.links.len(),
     });

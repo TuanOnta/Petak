@@ -90,6 +90,9 @@ docker compose --file deploy/compose.yaml --env-file deploy/petak.env \
 
 With `--check` it only looks. Leave that out to import the file.
 
+[`examples/order-system.csv`](examples/order-system.csv) is a small file to start from, and the
+[README](README.md#start-with-a-csv-file) shows the map that it makes. Commas and semicolons between the columns both work.
+
 | Column | Needed | What it holds |
 |---|---|---|
 | `name` | Yes | |
