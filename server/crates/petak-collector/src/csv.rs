@@ -518,6 +518,21 @@ mod tests {
         );
     }
 
+    /// People start from this file, and the README explains it.
+    #[test]
+    fn the_example_for_people_has_no_problem() {
+        let file = include_str!("../../../../examples/order-system.csv");
+        let teams = ["payment", "data", "platform"].map(str::to_owned).into();
+        let checked = read(file.as_bytes(), None, &teams).unwrap().check(&nowhere);
+        assert_eq!(checked.problems, []);
+        assert_eq!(checked.snapshot.assets.len(), 8);
+        for asset in &checked.snapshot.assets {
+            let known = matches!(AssetType::from_text(&asset.asset_type), AssetType::Known(_));
+            assert!(known, "{} is not in the list of types", asset.asset_type);
+        }
+        assert!(include_str!("../../../../README.md").contains(file), "the README shows another file");
+    }
+
     #[test]
     fn a_bad_row_is_left_out_and_makes_the_snapshot_partial() {
         let file = "name,type,team\na,server,Payment\n,server,\nb,,\nc,server,Unknown team\na,server,\n";
