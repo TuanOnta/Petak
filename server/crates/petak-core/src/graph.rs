@@ -670,6 +670,17 @@ impl Graph {
         self.inc.get(ix.at()).iter().filter_map(|at| self.links.get(*at as usize))
     }
 
+    /// `from` fails when its host at the other end does. A group with members depends on where those run, and not on a
+    /// host of its own.
+    pub(crate) fn falls_with_host(&self, link: &Link) -> bool {
+        link.hosts() && self.group(link.from).is_some_and(|guest| guest.members == 0 && !guest.is_missing())
+    }
+
+    /// When `to` fails, the failure goes along this link to `from`.
+    pub fn spreads_along(&self, link: &Link) -> bool {
+        link.carries() || self.falls_with_host(link)
+    }
+
     /// The groups at the other end of every link of this group. One can appear twice.
     pub fn neighbours(&self, ix: Ix) -> impl Iterator<Item = Ix> {
         self.needs(ix).map(|link| link.to).chain(self.needed_by(ix).map(|link| link.from))

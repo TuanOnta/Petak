@@ -323,6 +323,36 @@ async fn a_csv_file_is_checked_and_then_imported() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_failing_host_lights_up_the_lines_to_what_runs_on_it() {
+    let server = Server::demo().await;
+    let admin = server.person(Role::Admin).await;
+    let source = server.post(&admin, "/api/sources", json!({ "kind": "csv", "name": "Servers" })).await.ok();
+    let path = format!("/api/sources/{}/csv/import", source["id"].as_str().unwrap());
+    let file = "name,type,team,called_by,runs_on\n\
+        box,server,Data,,\n\
+        orders-db,database,Data,orders,box\n\
+        orders-cache,cache,Data,orders,\n\
+        orders,service,Data,,\n";
+    server.file(&admin, &path, file).await.ok();
+    let lit = async |asset: &str| -> Vec<String> {
+        let path = format!("/api/teams/{}/view?asset={}", server.team("Data"), server.id(asset));
+        let view = server.get(&admin, &path).await.ok();
+        let name = |id: &Value| {
+            let all = view["buildings"].as_array().unwrap();
+            all.iter().find(|one| one["id"] == *id).unwrap()["name"].as_str().unwrap().to_owned()
+        };
+        let lines = view["lines"].as_array().unwrap().iter();
+        let lit = lines.filter(|line| line["lanes"].as_array().unwrap().iter().any(|lane| lane["affected"] == true));
+        let mut lit: Vec<String> = lit.map(|line| format!("{} > {}", name(&line["from"]), name(&line["to"]))).collect();
+        lit.sort();
+        lit
+    };
+    assert_eq!(lit("box").await, ["orders > orders-db", "orders-db > box"]);
+    // The database fails, and the server below it goes on.
+    assert_eq!(lit("orders-db").await, ["orders > orders-db"]);
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn an_import_goes_on_when_the_page_is_closed() {
     let server = Server::new().await;
     let admin = server.person(Role::Admin).await;
